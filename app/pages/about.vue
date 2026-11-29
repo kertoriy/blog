@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import {
+  ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -28,16 +29,19 @@ import {
   aboutModels,
   aboutPersonality,
   aboutProfile,
+  aboutSectionCopy,
   aboutSocials,
   aboutTechs,
   aboutTools,
-  siteConfig
+  resolveSiteHeroImage,
+  siteConfig,
+  siteGitHubLink
 } from '~/utils/content'
 import '~/assets/css/blog-about.css'
 
 useSeoMeta({
-  title: '关于 · kertoriy 的研发空间',
-  description: '关于 Kertoriy：02Yer 开发者，涵盖开发设备、喜欢的技术、喜欢的工具、钟爱的模型、喜欢的游戏、INTP 性格以及联系方式。'
+  title: `关于 · ${siteConfig.name}`,
+  description: aboutProfile.seoDescription?.trim() || aboutProfile.tagline
 })
 
 const baseURL = useRuntimeConfig().app.baseURL
@@ -49,14 +53,14 @@ const activeChapterId = ref('about-intro')
 
 const aboutChapters = [
   { id: 'about-intro', index: '01', label: '个人档案' },
-  { id: 'about-devices', index: '02', label: '开发 の 设备' },
-  { id: 'about-tech', index: '03', label: '喜欢 の 技术' },
-  { id: 'about-tools', index: '04', label: '喜欢 の 工具' },
-  { id: 'about-models', index: '05', label: '钟爱 の 模型' },
-  { id: 'about-games', index: '06', label: '喜欢 の 游戏' },
-  { id: 'about-personality', index: '07', label: '性格 · INTP' },
-  { id: 'about-future', index: '08', label: '成就 & 未来' },
-  { id: 'about-social', index: '09', label: '联系方式' }
+  { id: 'about-devices', index: '02', label: aboutSectionCopy.devices.title },
+  { id: 'about-tech', index: '03', label: aboutSectionCopy.techs.title },
+  { id: 'about-tools', index: '04', label: aboutSectionCopy.tools.title },
+  { id: 'about-models', index: '05', label: aboutSectionCopy.models.title },
+  { id: 'about-games', index: '06', label: aboutSectionCopy.games.title },
+  { id: 'about-personality', index: '07', label: `性格 · ${aboutPersonality.mbti}` },
+  { id: 'about-future', index: '08', label: aboutFutureStatus.badge || '成就 & 未来' },
+  { id: 'about-social', index: '09', label: aboutSectionCopy.socials.title }
 ] as const
 
 const activeChapter = computed(() =>
@@ -111,7 +115,7 @@ const socialIconMap: Record<string, Component> = {
   globe: Globe2
 }
 
-const portraitSrc = computed(() => `${baseURL}${siteConfig.heroImage.replace(/^\//, '')}`)
+const portraitSrc = aboutProfile.portrait?.trim() ? resolveAsset(aboutProfile.portrait.trim()) : resolveSiteHeroImage(baseURL)
 const logoSrc = computed(() => `${baseURL}logo.svg`)
 
 function resolveAsset(path: string) {
@@ -232,7 +236,7 @@ onBeforeUnmount(() => {
       <div class="about-scene-bg" aria-hidden="true">
         <span class="about-scene-aura is-center" />
         <span class="about-scene-dots" />
-        <span class="about-scene-watermark">KERTORIY</span>
+        <span class="about-scene-watermark">{{ siteConfig.brand.toUpperCase() }}</span>
       </div>
 
       <div class="about-hero-body">
@@ -270,9 +274,9 @@ onBeforeUnmount(() => {
 
       <div class="about-devices-stage">
         <div class="about-devices-header">
-          <h2 id="about-devices-title" class="about-editorial-title">开发 の 设备</h2>
-          <p class="about-devices-sub">
-            双主机与双屏桌搭全览，点击桌面标记查看对应配置与分工。
+          <h2 id="about-devices-title" class="about-editorial-title">{{ aboutSectionCopy.devices.title }}</h2>
+          <p v-if="aboutSectionCopy.devices.description" class="about-devices-sub">
+            {{ aboutSectionCopy.devices.description }}
           </p>
         </div>
 
@@ -281,7 +285,7 @@ onBeforeUnmount(() => {
           <div class="about-desk-canvas">
             <img
               :src="resolveAsset(aboutDeskImage)"
-              alt="Kertoriy 研发桌面全览"
+              :alt="`${siteConfig.brand} 研发桌面全览`"
               class="about-desk-photo"
               loading="lazy"
             >
@@ -380,9 +384,9 @@ onBeforeUnmount(() => {
 
       <div class="about-tech-stage">
         <div class="about-devices-header">
-          <h2 id="about-tech-title" class="about-editorial-title">喜欢 の 技术</h2>
-          <p class="about-devices-sub">
-            从后端业务、前端界面到移动端、数据库中间件与容器运维，都是日常真正写得顺手的工具。
+          <h2 id="about-tech-title" class="about-editorial-title">{{ aboutSectionCopy.techs.title }}</h2>
+          <p v-if="aboutSectionCopy.techs.description" class="about-devices-sub">
+            {{ aboutSectionCopy.techs.description }}
           </p>
         </div>
 
@@ -415,9 +419,9 @@ onBeforeUnmount(() => {
 
       <div class="about-tech-stage">
         <div class="about-devices-header">
-          <h2 id="about-tools-title" class="about-editorial-title">喜欢 の 工具</h2>
-          <p class="about-devices-sub">
-            顺手的编辑器与 AI 编程智能体协同工作，把重复劳动交给工具，把时间留给架构与细节。
+          <h2 id="about-tools-title" class="about-editorial-title">{{ aboutSectionCopy.tools.title }}</h2>
+          <p v-if="aboutSectionCopy.tools.description" class="about-devices-sub">
+            {{ aboutSectionCopy.tools.description }}
           </p>
         </div>
 
@@ -449,9 +453,9 @@ onBeforeUnmount(() => {
 
       <div class="about-tech-stage">
         <div class="about-devices-header">
-          <h2 id="about-models-title" class="about-editorial-title">钟爱 の 模型</h2>
-          <p class="about-devices-sub">
-            不同模型各有锋芒——写代码、看设计、理思路、聊创意，按场景切换最合拍的思考伙伴。
+          <h2 id="about-models-title" class="about-editorial-title">{{ aboutSectionCopy.models.title }}</h2>
+          <p v-if="aboutSectionCopy.models.description" class="about-devices-sub">
+            {{ aboutSectionCopy.models.description }}
           </p>
         </div>
 
@@ -484,9 +488,9 @@ onBeforeUnmount(() => {
 
       <div class="about-devices-stage">
         <div class="about-devices-header">
-          <h2 id="about-games-title" class="about-editorial-title">喜欢 の 游戏</h2>
-          <p class="about-devices-sub">
-            写代码之余的放松片刻——漫步提瓦特的山水与灯火，在原声里慢下来。
+          <h2 id="about-games-title" class="about-editorial-title">{{ aboutSectionCopy.games.title }}</h2>
+          <p v-if="aboutSectionCopy.games.description" class="about-devices-sub">
+            {{ aboutSectionCopy.games.description }}
           </p>
         </div>
 
@@ -516,14 +520,14 @@ onBeforeUnmount(() => {
       <div class="about-scene-bg" aria-hidden="true">
         <span class="about-scene-aura is-left" />
         <span class="about-scene-dots" />
-        <span class="about-scene-watermark">INTP</span>
+        <span class="about-scene-watermark">{{ aboutPersonality.mbti }}</span>
       </div>
 
       <div class="about-intp-stage">
         <div class="about-intp-mascot-wrap">
           <img
             :src="resolveAsset(aboutPersonality.mascot)"
-            alt="INTP 逻辑学家小人"
+            :alt="`${aboutPersonality.mbti} 角色插图`"
             loading="lazy"
             class="about-intp-mascot"
           >
@@ -574,9 +578,9 @@ onBeforeUnmount(() => {
 
       <div class="about-finale-stage">
         <div class="flex flex-col items-center gap-2.5">
-          <h2 id="about-social-title" class="about-finale-heading">联系方式</h2>
-          <p class="about-finale-desc">
-            点击任意一项即可快速复制账号或邮箱，欢迎交流技术、设计与折腾日常。
+          <h2 id="about-social-title" class="about-finale-heading">{{ aboutSectionCopy.socials.title }}</h2>
+          <p v-if="aboutSectionCopy.socials.description" class="about-finale-desc">
+            {{ aboutSectionCopy.socials.description }}
           </p>
         </div>
 
@@ -598,7 +602,7 @@ onBeforeUnmount(() => {
                 :class="{ 'is-invert-dark': item.invertDark }"
               >
               <component
-                :is="socialIconMap[item.icon ?? 'mail']"
+                :is="socialIconMap[item.icon || 'mail']"
                 v-else
                 :size="22"
                 :stroke-width="1.8"
@@ -613,6 +617,23 @@ onBeforeUnmount(() => {
               <span>{{ copiedSocial === item.key ? '已复制' : '点击复制' }}</span>
             </span>
           </button>
+          <a
+            v-if="siteGitHubLink"
+            :href="siteGitHubLink.href"
+            class="about-contact-item no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="about-contact-icon" aria-hidden="true">
+              <img :src="resolveAsset('sites/github.svg')" class="is-invert-dark" alt="" loading="lazy">
+            </span>
+            <span class="about-contact-name">GitHub</span>
+            <span class="about-contact-handle">{{ siteGitHubLink.label }}</span>
+            <span class="about-contact-state">
+              <ArrowUpRight :size="11.5" aria-hidden="true" />
+              <span>打开 GitHub</span>
+            </span>
+          </a>
         </div>
       </div>
     </section>

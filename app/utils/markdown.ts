@@ -1,7 +1,9 @@
+import { readArticleImageBlock } from './articleImageMarkdown.ts'
+
 export interface TocHeading {
   id: string
   text: string
-  level: 2 | 3
+  level: 1 | 2 | 3 | 4 | 5 | 6
 }
 
 export interface ParsedFrontmatter {
@@ -32,22 +34,33 @@ function escapeHtml(text: string): string {
 }
 
 function renderInline(raw: string): string {
-  let out = escapeHtml(raw)
-  // 行内代码优先处理，避免内部符号被误解析
+  // 先隔离代码和反斜杠转义，确保被转义的星号等字符不会被误当作格式标记。
   const codeTokens: string[] = []
-  out = out.replace(/`([^`]+)`/g, (_, code: string) => {
+  const escapeTokens: string[] = []
+  // 占位符必须避开正文，避免用户输入的相同文字被误替换。
+  let tokenPrefix = '@@BLOG_TOKEN_'
+  while (raw.includes(tokenPrefix)) tokenPrefix += '_'
+  let out = raw.replace(/`([^`]+)`/g, (_, code: string) => {
     const idx = codeTokens.length
-    codeTokens.push(`<code class="md-inline-code">${code}</code>`)
-    return `@@CODE_${idx}@@`
+    codeTokens.push(`<code class="md-inline-code">${escapeHtml(code)}</code>`)
+    return `${tokenPrefix}C${idx}@@`
   })
+  out = out.replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g, (_, character: string) => {
+    const idx = escapeTokens.length
+    escapeTokens.push(escapeHtml(character))
+    return `${tokenPrefix}E${idx}@@`
+  })
+  out = escapeHtml(out)
 
   out = out
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, '<a href="$2" class="md-link" target="_blank" rel="noreferrer">$1</a>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    // 富文本编辑器允许加粗内再套斜体，先保留内层星号交给后续斜体规则处理。
+    .replace(/\*\*((?:[^*]|\*[^*\n]+\*)+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/~~([^~]+)~~/g, '<del>$1</del>')
 
-  return out.replace(/@@CODE_(\d+)@@/g, (_, idx: string) => codeTokens[Number(idx)] ?? '')
+  return out.replace(new RegExp(`${tokenPrefix}([CE])(\\d+)@@`, 'g'), (_, kind: string, idx: string) =>
+    (kind === 'C' ? codeTokens : escapeTokens)[Number(idx)] ?? '')
 }
 
 function slugifyHeading(text: string, index: number): string {
@@ -104,7 +117,7 @@ export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: 
   return { meta, body }
 }
 
-export function renderMarkdown(markdown: string): { html: string, headings: TocHeading[] } {
+export function renderMarkdown(markdown: string, options: { preserveLineBreaks?: boolean } = {}): { html: string, headings: TocHeading[] } {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   const blocks: string[] = []
   const headings: TocHeading[] = []
@@ -137,6 +150,20 @@ export function renderMarkdown(markdown: string): { html: string, headings: TocH
       continue
     }
 
+    // 保存的空框只用于 Studio 排版，博客跳过标记，保留前后两个正文段落。
+    if (!(lines[i - 1] ?? '').trim() && !(lines[i + 1] ?? '').trim()) {
+      const image = readArticleImageBlock(line)
+      if (image?.slot) {
+        i++
+        continue
+      }
+      if (image?.src) {
+        blocks.push('<img class="md-image" src="' + escapeHtml(image.src) + '" alt="' + escapeHtml(image.alt) + '" loading="lazy" decoding="async">')
+        i++
+        continue
+      }
+    }
+
     // Horizontal rule
     if (/^---+$/.test(line.trim())) {
       blocks.push('<hr class="md-hr" />')
@@ -144,10 +171,10 @@ export function renderMarkdown(markdown: string): { html: string, headings: TocH
       continue
     }
 
-    // Headings
-    const heading = line.match(/^(#{2,3})\s+(.+)$/)
+    // 标题只接受一至六个井号和非空正文，段落中断规则需与此保持一致。
+    const heading = line.match(/^(#{1,6})[ \t]+(\S.*)$/)
     if (heading) {
-      const level = heading[1]!.length as 2 | 3
+      const level = heading[1]!.length as TocHeading['level']
       const rawText = heading[2]!.trim()
       headingIdx++
       const id = slugifyHeading(rawText, headingIdx)
@@ -191,21 +218,37 @@ export function renderMarkdown(markdown: string): { html: string, headings: TocH
     }
 
     // Paragraph
-    const paraLines: string[] = []
+    const paraLines: Array<{ text: string, hardBreak: boolean }> = []
     while (
       i < lines.length
       && (lines[i] ?? '').trim()
       && !(lines[i] ?? '').startsWith('```')
       && !(lines[i] ?? '').startsWith('>')
-      && !/^(#{2,3})\s+/.test(lines[i] ?? '')
+      && !/^(#{1,6})[ \t]+\S/.test(lines[i] ?? '')
       && !/^[-*]\s+/.test(lines[i] ?? '')
       && !/^\d+\.\s+/.test(lines[i] ?? '')
       && !/^---+$/.test((lines[i] ?? '').trim())
     ) {
-      paraLines.push((lines[i] ?? '').trim())
+      const rawLine = lines[i] ?? ''
+      // 文章支持 Markdown 的显式硬换行；普通换行仍合并为空格。
+      const hardBreak = !options.preserveLineBreaks && /(?: {2,}|\\)$/.test(rawLine)
+      const text = hardBreak && rawLine.endsWith('\\') ? rawLine.slice(0, -1).trim() : rawLine.trim()
+      paraLines.push({ text, hardBreak })
       i++
     }
-    blocks.push(`<p class="md-p">${renderInline(paraLines.join(' '))}</p>`)
+    // 短内容需要保留原有换行；文章默认仍按普通 Markdown 段落合并行。
+    const segments: string[] = []
+    let segment: string[] = []
+    for (const [index, part] of paraLines.entries()) {
+      segment.push(part.text)
+      if ((options.preserveLineBreaks || part.hardBreak) && index < paraLines.length - 1) {
+        segments.push(renderInline(segment.join(' ')))
+        segment = []
+      }
+    }
+    if (segment.length) segments.push(renderInline(segment.join(' ')))
+    const paragraph = segments.join('<br />')
+    blocks.push(`<p class="md-p">${paragraph}</p>`)
   }
 
   return { html: blocks.join('\n'), headings }

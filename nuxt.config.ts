@@ -28,7 +28,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
   appConfig: { blogVersion },
-  watch: ['../README.md'],
+  // 文章和碎碎念通过 eager glob 加载；开发时文件变化后重启 Nuxt，
+  // 避免服务端模块缓存继续输出旧内容。生产构建不依赖这个监听。
+  watch: ['../README.md', /^content\/(?:articles|notes)\/.*\.md$/],
   css: [
     '~/assets/css/main.css',
     '~/assets/css/blog-shell.css',

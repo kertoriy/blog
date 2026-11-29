@@ -169,13 +169,78 @@
     @apply mr-0.5 text-[0.74em] font-bold opacity-75;
   }
 
-  /* 纯文本正文：置于水印之上，按空行拆段并控制紧凑段距，不解析 Markdown */
+  /* Markdown 正文位于水印之上，保持便签原有的字号与段间距 */
   .chat-body {
-    @apply relative z-10 flex flex-col gap-2.5;
+    @apply relative z-10 flex min-w-0 flex-col gap-2.5 text-[15.5px] leading-[1.8] break-words text-ink;
   }
 
-  .chat-text {
-    @apply m-0 text-[15.5px] leading-[1.8] whitespace-pre-line break-words text-ink;
+  .chat-body .md-p,
+  .chat-body .md-h1,
+  .chat-body .md-h2,
+  .chat-body .md-h3,
+  .chat-body .md-h4,
+  .chat-body .md-h5,
+  .chat-body .md-h6 {
+    @apply m-0;
+  }
+
+  .chat-body .md-h1,
+  .chat-body .md-h2,
+  .chat-body .md-h3,
+  .chat-body .md-h4,
+  .chat-body .md-h5,
+  .chat-body .md-h6 {
+    @apply font-semibold text-ink;
+  }
+
+  .chat-body .md-h1,
+  .chat-body .md-h2 {
+    @apply text-lg;
+  }
+
+  .chat-body .md-h3,
+  .chat-body .md-h4,
+  .chat-body .md-h5,
+  .chat-body .md-h6 {
+    @apply text-base;
+  }
+
+  .chat-body .md-link {
+    @apply text-accent-ink underline underline-offset-4;
+  }
+
+  .chat-body .md-inline-code,
+  .chat-body .md-pre {
+    @apply rounded-[6px] bg-canvas font-mono text-[0.86em];
+  }
+
+  .chat-body .md-inline-code {
+    @apply px-1.5 py-0.5;
+  }
+
+  .chat-body .md-pre {
+    @apply m-0 overflow-x-auto border border-border p-3;
+  }
+
+  .chat-body .md-quote {
+    @apply m-0 border-l-2 border-accent pl-3 text-ink-secondary;
+  }
+
+  .chat-body .md-ul,
+  .chat-body .md-ol {
+    @apply m-0 pl-6;
+  }
+
+  .chat-body .md-ul {
+    @apply list-disc;
+  }
+
+  .chat-body .md-ol {
+    @apply list-decimal;
+  }
+
+  .chat-body .md-hr {
+    @apply my-1 border-0 border-t border-border;
   }
 
   /* 空状态 */

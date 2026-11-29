@@ -1,7 +1,7 @@
 @reference "./main.css";
 @layer theme, base, components, utilities;
 
-/* 首页专属样式：满屏独立 Section 节奏（首屏刻晴 PNG 独占一屏 + 站点统计独立屏 + 最近文章独立吸顶屏） */
+/* 首页设独立首屏、站点统计和吸顶的最近文章区。 */
 @layer components {
   /* 首页激活时：主内容滚动容器取消上下内边距并启用平滑滚动，不强制瞬跳吸附 */
   .blog-sheet:has(.blog-home) {
@@ -18,12 +18,12 @@
   }
 
   /* =========================================================
-     Section 1：首屏全幅占满，刻晴透明通道 PNG 满高贴底叠层展示
+     Section 1：首屏背景与内容
      ========================================================= */
   .blog-welcome {
-    height: var(--home-screen-h);
+    --home-hero-gutter: clamp(1.5rem, 4.6cqi, 3.75rem);
     min-height: var(--home-screen-h);
-    @apply relative flex w-full flex-col justify-between overflow-hidden;
+    @apply relative isolate grid w-full items-center overflow-hidden rounded-t-panel bg-canvas;
   }
 
   .blog-welcome-backdrop {
@@ -40,20 +40,10 @@
     );
   }
 
-  .blog-welcome-watermark {
-    @apply absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 select-none font-sans text-[clamp(92px,15cqi,196px)] font-extrabold tracking-[0.06em] whitespace-nowrap;
-    color: color-mix(in srgb, var(--ui-ink) 3.5%, transparent);
-  }
-
-  /* 刻晴插画全高铺满右侧，左边缘柔和羽化融入画布（亮/暗色均无硬切边） */
-  .blog-welcome-stage {
-    @apply pointer-events-none absolute inset-0 z-10 overflow-hidden;
-  }
-
+  /* 插画向文字区域渐隐，保留左侧阅读空间。 */
   .blog-welcome-character {
-    @apply absolute top-0 right-0 h-full w-[min(60%,640px)] select-none object-cover object-[46%_14%];
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.38) 9%, rgb(0 0 0 / 0.92) 20%, #000 30%);
-    mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.38) 9%, rgb(0 0 0 / 0.92) 20%, #000 30%);
+    @apply absolute top-0 right-0 h-full w-[min(62%,920px)] select-none object-cover object-[46%_14%];
+    mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.48) 22%, #000 50%);
   }
 
   :root[data-theme="dark"] .blog-welcome-character {
@@ -61,42 +51,34 @@
   }
 
   .blog-welcome-inner {
-    @apply relative z-20 flex w-full flex-1 items-center px-6 pt-6 pb-8 sm:px-9;
+    @apply relative z-10 min-w-0;
+    padding: clamp(2rem, 8dvh, 5rem) var(--home-hero-gutter);
   }
 
   .blog-welcome-copy {
-    @apply flex max-w-[460px] flex-col items-start;
+    @apply min-w-0;
+    width: min(55%, 34rem);
+    overflow-wrap: anywhere;
   }
 
-  .blog-eyebrow {
-    @apply inline-flex items-center gap-2 rounded-full border border-border/70 px-3.5 py-1 text-xs font-medium text-ink-secondary backdrop-blur-md;
-    background-color: color-mix(in srgb, var(--ui-bar-bg) 88%, transparent);
-  }
-
-  .blog-eyebrow-dot {
-    @apply size-1.5 rounded-full bg-accent;
+  .blog-welcome-subtitle {
+    @apply m-0 text-sm font-medium text-accent-ink;
   }
 
   .blog-welcome h1 {
-    @apply mt-5 mb-3.5 text-[clamp(34px,4.2cqi,50px)] font-semibold leading-[1.16] tracking-[-0.035em] text-ink;
+    @apply mt-2.5 mb-3 text-[clamp(30px,4.5cqi,52px)] font-semibold leading-[1.16] tracking-[-0.035em] text-ink;
   }
 
   .blog-welcome-description {
-    @apply m-0 max-w-[40ch] text-[15px] leading-[1.85] text-ink-secondary;
+    @apply m-0 text-[15px] leading-relaxed text-ink-secondary;
   }
 
-  /* 底部操作与运行状态栏（双行纵向排布，避免横向溢出遮挡右侧立绘） */
   .blog-welcome-dock {
-    @apply relative z-30 flex w-full flex-col items-start gap-3 px-6 pt-2 pb-6 sm:px-9 sm:pb-7;
+    @apply mt-6 flex flex-col items-start gap-3;
   }
 
   .blog-welcome-actions {
     @apply flex flex-wrap items-center gap-2.5;
-  }
-
-  .blog-welcome-btn-glass {
-    background-color: color-mix(in srgb, var(--ui-canvas) 84%, transparent);
-    backdrop-filter: blur(10px);
   }
 
   .blog-live-badge {
@@ -401,6 +383,32 @@
     @apply truncate text-[11.5px] leading-snug text-ink-muted;
   }
 
+  .blog-open-source {
+    @apply mx-5 mb-8 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border px-5 py-4;
+    background-color: var(--ui-bar-bg);
+  }
+
+  .blog-open-source-copy {
+    @apply flex min-w-0 items-center gap-3;
+  }
+
+  .blog-open-source-icon {
+    @apply inline-grid size-10 shrink-0 place-items-center rounded-[12px] border border-border bg-canvas text-accent-ink;
+  }
+
+  .blog-open-source-copy h2 {
+    @apply m-0 text-sm font-semibold text-ink;
+  }
+
+  .blog-open-source-copy p {
+    @apply mt-1 mb-0 text-xs leading-relaxed text-ink-muted;
+  }
+
+  .blog-open-source-link {
+    @apply inline-flex items-center gap-2 rounded-full border border-border bg-canvas px-4 py-2 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2;
+    outline-color: var(--ui-accent);
+  }
+
   @media (width < 52rem) {
     .blog-sheet:has(.blog-home) {
       scroll-snap-type: none;
@@ -444,23 +452,27 @@
 
   @container blog-content (width < 680px) {
     .blog-welcome {
-      height: auto;
-      min-height: calc(100dvh - 64px);
-      @apply flex-col justify-between pt-6;
+      --home-hero-gutter: 1.25rem;
+      --home-art-height: clamp(12rem, 52dvh, 26rem);
+      grid-template-rows: calc(var(--home-art-height) - 1rem) 1fr;
+    }
+
+    .blog-welcome-backdrop {
+      inset-block-end: auto;
+      height: var(--home-art-height);
     }
 
     .blog-welcome-inner {
-      @apply px-4 pt-4 pb-6;
+      @apply row-start-2 pt-1 pb-6;
     }
 
-    .blog-welcome-dock {
-      @apply px-4 pb-6;
+    .blog-welcome-copy {
+      @apply w-full;
     }
 
     .blog-welcome-character {
-      @apply inset-0 h-full w-full opacity-28;
-      -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.85) 0%, transparent 100%);
-      mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.85) 0%, transparent 100%);
+      @apply w-full object-[47%_16%];
+      mask-image: linear-gradient(to bottom, #000 54%, transparent 100%);
     }
 
     .blog-article-grid {

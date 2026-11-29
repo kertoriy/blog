@@ -129,12 +129,6 @@ const {
   resetKey: () => activeTag.value
 })
 
-function getNoteParagraphs(content: string): string[] {
-  return content
-    .split(/\n{2,}/)
-    .map(part => part.trim())
-    .filter(Boolean)
-}
 </script>
 
 <template>
@@ -191,16 +185,9 @@ function getNoteParagraphs(content: string): string[] {
               <span class="chat-tag-watermark-hash">#</span>{{ note.tag }}
             </span>
 
-            <!-- 纯文本内容，按空行分段控制段距，不进行 Markdown 渲染 -->
-            <div class="chat-body">
-              <p
-                v-for="(para, idx) in getNoteParagraphs(note.content)"
-                :key="`${note.id}-p-${idx}`"
-                class="chat-text"
-              >
-                {{ para }}
-              </p>
-            </div>
+            <!-- 渲染器会先转义原始 HTML，避免 Markdown 内容注入页面 -->
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div class="chat-body" v-html="note.html" />
           </article>
         </li>
       </ol>

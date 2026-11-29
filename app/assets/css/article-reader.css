@@ -117,53 +117,6 @@
     @apply size-[20px] rounded-full object-cover ring-1 ring-white/25;
   }
 
-  .article-dock-btn {
-    @apply inline-grid size-[30px] cursor-pointer place-items-center rounded-full border border-white/14 bg-black/38 text-white/85 backdrop-blur-md transition-[background-color,border-color,color,transform] duration-150 hover:border-white/30 hover:bg-black/55 hover:text-white;
-  }
-
-  .article-dock-btn.is-disabled {
-    @apply pointer-events-none opacity-35;
-  }
-
-  /* 迷你语音朗读波形胶囊（还原参考图右侧音频条，并接入真实 Web Speech API） */
-  .article-tts-pill {
-    @apply inline-flex h-[30px] items-center gap-2 rounded-full border border-white/14 bg-black/38 px-2.5 text-white/85 backdrop-blur-md transition-[border-color,background-color] duration-150;
-  }
-
-  .article-tts-pill.is-playing {
-    @apply border-accent/65 bg-black/55 text-white;
-  }
-
-  .article-tts-bars {
-    @apply inline-flex h-3.5 items-center gap-[2.5px];
-  }
-
-  .article-tts-bars span {
-    @apply w-[2px] rounded-full bg-white/45 transition-[height,background-color] duration-200;
-    height: var(--bar-h, 6px);
-  }
-
-  .article-tts-pill.is-playing .article-tts-bars span {
-    @apply bg-accent-ink;
-    animation: article-wave 0.9s ease-in-out infinite alternate;
-    animation-delay: var(--bar-d, 0ms);
-  }
-
-  .article-tts-play {
-    @apply inline-grid size-5 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-white/85 transition-colors duration-150 hover:text-white;
-  }
-
-  @keyframes article-wave {
-    0% {
-      transform: scaleY(0.45);
-      opacity: 0.65;
-    }
-    100% {
-      transform: scaleY(1.25);
-      opacity: 1;
-    }
-  }
-
   /* 封面底部柔和弧形过渡，与正文画布无缝衔接 */
   .article-hero-curve {
     @apply pointer-events-none absolute inset-x-0 -bottom-px z-10 h-7 w-full;
@@ -200,6 +153,27 @@
     @apply text-[15.5px] leading-[1.92] text-ink;
   }
 
+  /* 其他标题保持简洁层级，H2/H3 的既有编号不受影响。 */
+  .md-prose .md-h1 {
+    @apply mt-10 mb-4 scroll-mt-6 text-[23px] font-bold leading-[1.35] text-ink;
+  }
+
+  .md-prose .md-h1:first-child {
+    @apply mt-2;
+  }
+
+  .md-prose .md-h4 {
+    @apply mt-6 mb-3 scroll-mt-6 text-[15.5px] font-semibold leading-[1.5] text-ink;
+  }
+
+  .md-prose .md-h5 {
+    @apply mt-5 mb-2 scroll-mt-6 text-[15px] font-semibold leading-[1.5] text-ink;
+  }
+
+  .md-prose .md-h6 {
+    @apply mt-4 mb-2 scroll-mt-6 text-[14px] font-semibold leading-[1.5] text-ink-secondary;
+  }
+
   /* H2：浅灰圆形中文序号（一、二、三） + 粗体无下划线标题 */
   .md-prose .md-h2 {
     counter-increment: md-h2;
@@ -231,6 +205,10 @@
 
   .md-prose .md-p {
     @apply my-4 text-ink-secondary;
+  }
+
+  .md-prose .md-image {
+    @apply mx-auto my-6 block h-auto max-w-full rounded-inner;
   }
 
   .md-prose .md-p strong,
@@ -273,18 +251,14 @@
     @apply my-9 border-0 border-t border-border;
   }
 
-  /* 文末一体化三段式作者与上下篇导览卡片 */
+  /* 作者信息位于上方，底部用对称网格保持操作区居中 */
   .article-footer-panel {
     @apply mt-12 pt-2;
   }
 
   .article-end-card {
-    @apply grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.2fr)] items-center gap-5 rounded-[20px] border border-border px-5 py-5;
+    @apply grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-5 rounded-[20px] border border-border px-5 py-5;
     background-color: var(--ui-bar-bg);
-  }
-
-  .article-end-author {
-    @apply flex min-w-0 flex-col gap-2.5;
   }
 
   .article-end-label {
@@ -295,12 +269,12 @@
     @apply text-right;
   }
 
-  .article-end-bio {
-    @apply m-0 line-clamp-2 text-[13px] leading-[1.72] text-ink-secondary;
+  .article-end-source {
+    @apply col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-2.5 text-[12px] font-medium text-ink-secondary;
   }
 
   .article-end-actions {
-    @apply mt-1 flex flex-wrap items-center gap-2;
+    @apply relative flex items-center justify-center gap-2;
   }
 
   .article-end-more {
@@ -313,32 +287,31 @@
     @apply text-accent-ink;
   }
 
-  .article-end-icon {
-    @apply inline-grid size-[30px] cursor-pointer place-items-center rounded-full border-0 text-ink-secondary transition-[background-color,color,transform] duration-150 hover:text-ink active:scale-95;
-    background-color: var(--ui-nav-active-bg);
-  }
-
-  .article-end-icon.is-liked {
+  .article-end-like.is-liked {
     background-color: rgb(244 63 94 / 0.12);
     color: #f43f5e;
   }
 
-  .article-end-icon.is-reported {
-    background-color: rgb(245 158 11 / 0.14);
-    color: #d97706;
-  }
-
-  :root[data-theme="dark"] .article-end-icon.is-reported {
-    color: #fbbf24;
-  }
-
   .article-end-feedback {
-    @apply ml-0.5 text-[11.5px] font-medium text-ink-muted;
+    @apply pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 whitespace-nowrap text-[11px] font-medium text-ink-muted;
   }
 
   /* 中间：刻晴圆形立绘双环徽章 + 右下角 Kr 印记 */
   .article-end-medallion {
-    @apply relative mx-1 flex shrink-0 items-center justify-center;
+    @apply col-start-2 row-start-1 flex flex-col items-center gap-2;
+  }
+
+  .article-end-portrait {
+    @apply relative shrink-0;
+  }
+
+  .article-source-avatar {
+    @apply inline-grid size-[20px] shrink-0 place-items-center overflow-hidden rounded-full;
+  }
+
+  .article-source-avatar img {
+    @apply size-full object-cover object-[28%_10%];
+    transform: scale(1.42);
   }
 
   .article-end-avatar-ring {
@@ -357,9 +330,9 @@
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.14);
   }
 
-  /* 右侧：附加信息 + 堆叠全圆角上下篇胶囊 */
+  /* 右侧：附加信息 */
   .article-end-nav {
-    @apply flex min-w-0 flex-col gap-2.5;
+    @apply col-start-3 row-start-1 flex min-w-0 flex-col gap-2.5;
   }
 
   .article-end-facts {
@@ -385,7 +358,7 @@
   }
 
   .article-end-links {
-    @apply mt-0.5 flex flex-col gap-2;
+    @apply col-span-full grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-t border-border/75 pt-4 pb-3;
   }
 
   .article-end-pill {
@@ -399,6 +372,10 @@
 
   .article-end-pill-title {
     @apply min-w-0 flex-1 truncate font-medium text-ink-secondary transition-colors duration-150;
+  }
+
+  .article-end-pill-next {
+    @apply text-right;
   }
 
   .article-end-pill:hover .article-end-pill-title {
@@ -435,6 +412,26 @@
 
     .article-end-card {
       @apply grid-cols-1 gap-4 px-4 py-4;
+    }
+
+    .article-end-medallion {
+      @apply col-start-1;
+    }
+
+    .article-end-source {
+      @apply row-auto;
+    }
+
+    .article-end-nav {
+      @apply col-start-1 row-auto;
+    }
+
+    .article-end-links {
+      @apply grid-cols-2 gap-2;
+    }
+
+    .article-end-actions {
+      @apply col-span-2 row-start-1 mb-5;
     }
 
     .article-end-label-right {

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "contentRoot": "app/content",
+  "articleDirectory": "articles",
+  "notesDirectory": "notes",
+  "preview": {
+    "article": "/library/{slug}",
+    "notes": "/notes",
+    "pages": {
+      "site.md": "/",
+      "sites.md": "/sites",
+      "friends.md": "/friends",
+      "about.md": "/about",
+      "routine.md": "/routine"
+    }
+  }
+}

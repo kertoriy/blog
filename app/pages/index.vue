@@ -8,6 +8,7 @@ import {
   BookOpen,
   CalendarDays,
   Clock3,
+  Code2,
   Eye,
   Feather,
   FileText,
@@ -17,7 +18,7 @@ import {
   Zap
 } from 'lucide-vue-next'
 import pkg from '../../package.json'
-import { friends, notes, siteConfig } from '~/utils/content'
+import { defaultSiteHeroImage, friends, notes, resolveSiteHeroImage, siteConfig, siteGitHubLink } from '~/utils/content'
 import { articles, siteArticleStats } from '~/utils/articles'
 import '~/assets/css/blog-home.css'
 
@@ -34,8 +35,15 @@ const { uptime, views, visitors, ready } = useSiteMetrics()
 const { getArticleReads } = useContentMetrics()
 
 const latestArticles = articles.slice(0, 3)
-const heroPortrait = `${baseURL}${siteConfig.heroImage.replace(/^\//, '')}`
+const defaultHeroImage = resolveAsset(defaultSiteHeroImage)
+const heroPortrait = ref(resolveSiteHeroImage(baseURL))
+const heroImage = useTemplateRef<HTMLImageElement>('heroImage')
 const launchDateText = siteConfig.launchedAt.slice(0, 10)
+
+onMounted(() => {
+  // 预渲染的图片可能在 Vue 绑定错误事件之前已经加载失败。
+  if (heroImage.value?.complete && !heroImage.value.naturalWidth) restoreHeroImage()
+})
 
 // 碎碎念与友链实时统计
 const noteTotalCount = notes.length
@@ -80,6 +88,11 @@ function resolveAsset(path: string) {
   return /^https?:\/\//.test(path) ? path : `${baseURL}${path.replace(/^\//, '')}`
 }
 
+function restoreHeroImage() {
+  // 配置的插画加载失败时回退到内置图；内置图也不可用时保留渐变，避免重复请求。
+  heroPortrait.value = heroPortrait.value === defaultHeroImage ? '' : defaultHeroImage
+}
+
 function resolveCover(cover: string) {
   if (!cover) return `${baseURL}blog-desk.webp`
   return /^https?:\/\//.test(cover) ? cover : `${baseURL}${cover.replace(/^\//, '')}`
@@ -92,59 +105,51 @@ function pad2(n: number) {
 
 <template>
   <div class="blog-home">
-    <!-- 1. 首屏：全幅占满整屏，刻晴透明通道 PNG 满高贴底叠加于氛围背景之上，前景内容自然叠层 -->
+    <!-- 首页首屏 -->
     <section class="blog-welcome" aria-labelledby="blog-welcome-title">
-      <!-- 背景层：柔和紫晕氛围 + 极淡大字水印（凸显 PNG 透明通道叠层层次） -->
       <div class="blog-welcome-backdrop" aria-hidden="true">
         <span class="blog-welcome-aura" />
-        <span class="blog-welcome-watermark">KERTORIY</span>
-      </div>
-
-      <!-- 立绘层：透明通道 PNG 满屏贴底铺展，可直接与前后景自然叠加 -->
-      <div class="blog-welcome-stage" aria-hidden="true">
         <img
+          v-if="heroPortrait"
+          ref="heroImage"
           :src="heroPortrait"
-          alt="刻晴透明立绘"
+          alt=""
           class="blog-welcome-character"
           fetchpriority="high"
+          @error="restoreHeroImage"
         >
       </div>
 
-      <!-- 前景文字层（中上部留白展示博客系统主视觉） -->
       <div class="blog-welcome-inner">
         <div class="blog-welcome-copy">
-          <p class="blog-eyebrow">
-            <span class="blog-eyebrow-dot" aria-hidden="true" />
-            Nuxt 4 · Markdown 博客系统
-          </p>
+          <p v-if="siteConfig.subtitle" class="blog-welcome-subtitle">{{ siteConfig.subtitle }}</p>
           <h1 id="blog-welcome-title">{{ siteConfig.name }}</h1>
           <p class="blog-welcome-description">
-            以本地 Markdown 驱动的静态个人博客系统，收录前端工程实践、界面设计笔记与长期知识沉淀。
+            记录前端开发、界面设计与日常折腾。
           </p>
-        </div>
-      </div>
 
-      <!-- 底部操作与状态栏（双行沉底：上排主操作按钮，下排站点运行状态） -->
-      <div class="blog-welcome-dock">
-        <div class="blog-welcome-actions">
-          <a href="#site-stats" class="ui-btn-primary">
-            <Activity :size="14.5" aria-hidden="true" />
-            站点统计
-            <ArrowDown :size="13" aria-hidden="true" />
-          </a>
-          <a href="#recent-articles" class="ui-btn blog-welcome-btn-glass">
-            <BookOpen :size="14" aria-hidden="true" />
-            最近文章
-          </a>
-        </div>
+          <div class="blog-welcome-dock">
+            <div class="blog-welcome-actions">
+              <a href="#site-stats" class="ui-btn-primary">
+                <Activity :size="14.5" aria-hidden="true" />
+                站点统计
+                <ArrowDown :size="13" aria-hidden="true" />
+              </a>
+              <a href="#recent-articles" class="ui-btn">
+                <BookOpen :size="14" aria-hidden="true" />
+                最近文章
+              </a>
+            </div>
 
-        <div class="blog-live-badge" aria-label="站点运行状态">
-          <span class="blog-live-pulse" aria-hidden="true" />
-          <span>已稳定运行</span>
-          <strong v-if="ready">
-            {{ uptime.days }} 天 {{ pad2(uptime.hours) }}:{{ pad2(uptime.minutes) }}:{{ pad2(uptime.seconds) }}
-          </strong>
-          <strong v-else>计算中…</strong>
+            <div class="blog-live-badge" aria-label="站点运行状态">
+              <span class="blog-live-pulse" aria-hidden="true" />
+              <span>已稳定运行</span>
+              <strong v-if="ready">
+                {{ uptime.days }} 天 {{ pad2(uptime.hours) }}:{{ pad2(uptime.minutes) }}:{{ pad2(uptime.seconds) }}
+              </strong>
+              <strong v-else>计算中…</strong>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -346,6 +351,25 @@ function pad2(n: number) {
           </div>
         </li>
       </ul>
+    </section>
+
+    <section v-if="siteGitHubLink" class="blog-open-source" aria-labelledby="blog-open-source-title">
+      <div class="blog-open-source-copy">
+        <span class="blog-open-source-icon" aria-hidden="true"><Code2 :size="20" /></span>
+        <div>
+          <h2 id="blog-open-source-title">{{ siteGitHubLink.isRepository ? '本站开源' : 'GitHub' }}</h2>
+          <p>{{ siteGitHubLink.isRepository ? '博客源码已在 GitHub 开放，欢迎查看与交流。' : '欢迎在 GitHub 查看项目与交流。' }}</p>
+        </div>
+      </div>
+      <a
+        :href="siteGitHubLink.href"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="blog-open-source-link"
+      >
+        <span>GitHub · {{ siteGitHubLink.label }}</span>
+        <ArrowUpRight :size="15" aria-hidden="true" />
+      </a>
     </section>
   </div>
 </template>

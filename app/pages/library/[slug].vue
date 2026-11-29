@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import {
   CalendarDays,
-  Check,
   Clock3,
   CornerDownRight,
   Eye,
   FileText,
-  Headphones,
   ListTree,
-  Pause,
-  Play,
-  Share2,
   X
 } from 'lucide-vue-next'
 import { siteConfig } from '~/utils/content'
@@ -36,9 +31,7 @@ const coverSrc = computed(() => {
 // 文章实时累计阅读次数（每次打开正文自动累计并持久化）
 const articleReads = computed(() => getArticleReads(article.value.slug))
 
-const copied = ref(false)
 const tocOpen = ref(false)
-const isSpeaking = ref(false)
 const pastHero = ref(false)
 const heroEl = useTemplateRef<HTMLElement>('heroEl')
 
@@ -66,74 +59,16 @@ onActivated(() => {
 
 onDeactivated(() => {
   tocOpen.value = false
-  stopSpeech()
 })
-
-const waveBars = [
-  { h: '5px', d: '0ms' },
-  { h: '9px', d: '120ms' },
-  { h: '12px', d: '240ms' },
-  { h: '7px', d: '90ms' },
-  { h: '13px', d: '180ms' },
-  { h: '8px', d: '300ms' },
-  { h: '11px', d: '60ms' },
-  { h: '6px', d: '210ms' },
-  { h: '10px', d: '150ms' }
-]
-
-async function shareArticle() {
-  if (typeof window === 'undefined') return
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    copied.value = true
-    window.setTimeout(() => {
-      copied.value = false
-    }, 1800)
-  }
-  catch {
-    copied.value = false
-  }
-}
-
-function stopSpeech() {
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    window.speechSynthesis.cancel()
-  }
-  isSpeaking.value = false
-}
-
-function toggleSpeech() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  if (isSpeaking.value) {
-    stopSpeech()
-    return
-  }
-
-  window.speechSynthesis.cancel()
-  const plainText = `${article.value.title}。${article.value.summary}。${article.value.body.replace(/[#>*`[\]()\-]/g, ' ').replace(/\s+/g, ' ')}`
-  const utterance = new SpeechSynthesisUtterance(plainText.slice(0, 1200))
-  utterance.lang = 'zh-CN'
-  utterance.rate = 1.02
-  utterance.onend = () => {
-    isSpeaking.value = false
-  }
-  utterance.onerror = () => {
-    isSpeaking.value = false
-  }
-  isSpeaking.value = true
-  window.speechSynthesis.speak(utterance)
-}
 
 watch(() => route.params.slug, () => {
   tocOpen.value = false
-  stopSpeech()
   recordArticleRead(article.value.slug)
 })
 
 onBeforeUnmount(() => {
   scrollRootEl?.removeEventListener('scroll', updateHeroSticky)
   window.removeEventListener('scroll', updateHeroSticky)
-  stopSpeech()
 })
 
 useSeoMeta({
@@ -176,7 +111,7 @@ useSeoMeta({
           <li
             v-for="(heading, idx) in article.headings"
             :key="heading.id"
-            :class="heading.level === 3 ? 'pl-4' : ''"
+            :style="{ paddingLeft: `${Math.max(0, heading.level - 2) * 0.5}rem` }"
           >
             <a :href="`#${heading.id}`" class="article-toc-link" @click="tocOpen = false">
               <span class="font-mono text-[11px] text-ink-muted">{{ String(idx + 1).padStart(2, '0') }}</span>
@@ -246,38 +181,6 @@ useSeoMeta({
             <span>{{ article.readTime }}</span>
           </span>
 
-          <button
-            type="button"
-            class="article-dock-btn"
-            :title="copied ? '已复制文章链接' : '复制文章链接'"
-            aria-label="分享文章链接"
-            @click="shareArticle"
-          >
-            <Check v-if="copied" :size="13" aria-hidden="true" />
-            <Share2 v-else :size="13" aria-hidden="true" />
-          </button>
-
-          <!-- 语音朗读迷你波形胶囊 -->
-          <div class="article-tts-pill" :class="{ 'is-playing': isSpeaking }">
-            <Headphones :size="12.5" class="shrink-0 text-white/65" aria-hidden="true" />
-            <span class="article-tts-bars" aria-hidden="true">
-              <span
-                v-for="(bar, idx) in waveBars"
-                :key="idx"
-                :style="{ '--bar-h': bar.h, '--bar-d': bar.d }"
-              />
-            </span>
-            <button
-              type="button"
-              class="article-tts-play"
-              :title="isSpeaking ? '停止语音朗读' : '语音朗读文章'"
-              :aria-label="isSpeaking ? '停止语音朗读' : '语音朗读文章'"
-              @click="toggleSpeech"
-            >
-              <Pause v-if="isSpeaking" :size="12" aria-hidden="true" />
-              <Play v-else :size="12" aria-hidden="true" />
-            </button>
-          </div>
         </div>
       </div>
 

@@ -123,7 +123,7 @@ function handleLogoError(url: string) {
     <!-- 无数据空状态 -->
     <div v-else class="sites-empty">
       <p class="m-0 text-sm font-medium text-ink">暂无常用网站</p>
-      <p class="mt-1 mb-0 text-xs text-ink-muted">在 app/content/sites.json 中添加条目后会自动展示。</p>
+      <p class="mt-1 mb-0 text-xs text-ink-muted">在 app/content/sites.md 中添加条目后会自动展示。</p>
     </div>
   </div>
 </template>

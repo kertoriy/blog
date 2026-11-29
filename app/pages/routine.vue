@@ -109,10 +109,10 @@ watch(showStats, async (showing) => {
   heading?.focus({ preventScroll: true })
 })
 
-const completedStatuses = new Set<RoutineCheckStatus>(['on-time', 'early', 'delayed'])
+const completedStatuses = new Set<RoutineCheckStatus>(['completed', 'on-time', 'early', 'delayed'])
 const planIds = new Set(routinePlans.map(plan => plan.id))
 const completedCounts = Array.from(logsByDate, ([date, log]) => {
-  // 待打卡、进行中和跳过不计入完成数。同一天的同一个事件只计一次。
+  // 同一天的同一个事件只计一次，历史未完成记录保留原状态并排除在统计之外。
   const checkedIds = new Set(log.items.filter(item => planIds.has(item.planId) && completedStatuses.has(item.status)).map(item => item.planId))
   return { date, count: checkedIds.size }
 })

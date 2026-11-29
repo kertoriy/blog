@@ -1,4 +1,6 @@
 import { parseMarkdownDocument, type TocHeading } from './markdown'
+import { countArticleWords } from './articleMetrics'
+import { stripArticleImageBlocks } from './articleImageMarkdown'
 
 export interface BlogArticle {
   id: string
@@ -23,23 +25,13 @@ const rawModules = import.meta.glob<string>('../content/articles/*.md', {
 })
 
 function extractSummary(body: string): string {
-  const plain = body
-    .replace(/```[\s\S]*?```/g, '')
+  const plain = stripArticleImageBlocks(body.replace(/```[\s\S]*?```/g, ''))
     .replace(/^#+\s+.+$/gm, '')
     .replace(/^>\s?/gm, '')
     .replace(/[*_`~[\]()]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
   return plain.length > 110 ? `${plain.slice(0, 110)}…` : plain
-}
-
-function countBodyWords(body: string): number {
-  const cleaned = body
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]+`/g, ' ')
-    .replace(/[#>*_\-[\]()]/g, ' ')
-    .replace(/\s+/g, '')
-  return cleaned.length
 }
 
 function estimateReadTime(wordCount: number): string {
@@ -52,7 +44,7 @@ export const articles: BlogArticle[] = Object.entries(rawModules)
     const parsed = parseMarkdownDocument(raw)
     const slug = parsed.meta.slug && parsed.meta.slug !== 'untitled' ? parsed.meta.slug : fileSlug
     const hasExplicitReadTime = /^readTime\s*:/m.test(raw)
-    const wordCount = countBodyWords(parsed.body)
+    const wordCount = countArticleWords(parsed.body)
 
     return {
       id: slug,

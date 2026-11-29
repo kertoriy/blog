@@ -68,14 +68,14 @@
     <td width="50%" align="center">
       <img src="./docs/preview/article-hero.png" alt="文章阅读页" />
       <br />
-      <sub>文章正文、目录与语音朗读</sub>
+      <sub>文章正文与目录</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="./docs/preview/article-footer.png" alt="文末作者卡片" />
       <br />
-      <sub>文末 Markdown 下载、喜欢 / 报错与上下篇</sub>
+      <sub>文末 Markdown 下载、喜欢与上下篇</sub>
     </td>
     <td width="50%" align="center">
       <img src="./docs/preview/trash.png" alt="赛博情绪垃圾桶" />
@@ -123,7 +123,7 @@
 | :--- | :--- | :--- |
 | `/` | 首页 | 欢迎屏、站点运行时间、统计指标与 Chart.js 图表、最近文章、技术栈版本 |
 | `/library` | 文库 | 文章列表、搜索与标签筛选、阅读计数 |
-| `/library/[slug]` | 文章详情 | Markdown 正文渲染、悬浮目录、语音朗读、导出 `.md`、喜欢 / 报错记录 |
+| `/library/[slug]` | 文章详情 | Markdown 正文渲染、悬浮目录、导出 `.md`、喜欢记录 |
 | `/notes` | 碎碎念 | 按时间倒序展示的短文本记录与标签筛选 |
 | `/archive` | 归档 | 按年份整理的文章时间线 |
 | `/sites` | 常用网站 | 分组整理的工具链接与点击访问次数 |
@@ -150,12 +150,19 @@
 ```txt
 app/content/
 ├── articles/*.md   # 文章正文与 Frontmatter（title / slug / date / category / tags / cover / summary）
-├── notes/*.txt     # 碎碎念，文件名格式为 YYYY-MM-DD-标签.txt（标签：随想 / 折腾 / 灵感 / 日常）
-├── site.json       # 站点名称、线上域名、头像、运行起点与备案信息
-├── sites.json      # 常用网站分组与链接
-├── friends.json    # 友链数据
-└── about.json      # 关于页资料、设备、技术栈、游戏与联系方式
+├── notes/*.md      # 碎碎念，文件名格式为 YYYY-MM-DD-标签.md（标签：随想 / 折腾 / 灵感 / 日常）
+├── site.md         # 站点名称、线上域名、头像、运行起点与备案信息
+├── sites.md        # 常用网站分组与链接
+├── friends.md      # 友链数据
+├── about.md        # 关于页资料、设备、技术栈、游戏与联系方式
+└── routine.md      # 作息计划及每日打卡记录
 ```
+
+碎碎念每条使用一个 Markdown 文件，无需 Frontmatter；同一天同一标签的多条记录可在文件名末尾添加序号，例如 `2026-11-23-随想-2.md`。正文支持加粗、斜体、链接、行内代码、列表、引用、二三级标题和代码块，并保留普通换行。
+
+站点、友链、网站、关于和作息等结构化信息保存在各 Markdown 文件开头的 YAML 配置区（两行 `---` 之间）。按现有条目的格式修改字段或增删列表项即可；作息计划的 `id` 与每日记录的 `planId` 必须保持一致。配置区下方的正文仅用于说明，不会显示在页面上；配置值按普通文本展示，不解析 Markdown 格式。
+
+根目录的 `studio.manifest.json` 描述供 Kertoriy Blog Studio 连接时校验的内容目录，并保留预览路由供兼容使用。当前 Studio 的文章编辑画布不加载博客预览；文章路由中的 `{slug}` 表示文章标识。Studio 仍要求 `app/content/articles` 和 `app/content/notes`，更改目录结构需要同时更新 Studio，清单本身不会移动文件或改变博客路由。
 
 ---
 
