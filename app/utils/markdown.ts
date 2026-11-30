@@ -158,7 +158,8 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
         continue
       }
       if (image?.src) {
-        blocks.push('<img class="md-image" src="' + escapeHtml(image.src) + '" alt="' + escapeHtml(image.alt) + '" loading="lazy" decoding="async">')
+        const layout = image.width === null ? '' : ' style="width:' + image.width + '%;margin-left:' + ((100 - image.width) * image.position / 100) + '%;margin-right:0"'
+        blocks.push('<img class="md-image" src="' + escapeHtml(image.src) + '" alt="' + escapeHtml(image.alt) + '"' + layout + ' loading="lazy" decoding="async">')
         i++
         continue
       }
