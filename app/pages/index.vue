@@ -48,7 +48,7 @@ onMounted(() => {
 // 碎碎念与友链实时统计
 const noteTotalCount = notes.length
 const noteActiveTagCount = new Set(notes.map(item => item.tag)).size
-const noteTotalWords = notes.reduce((sum, item) => sum + item.content.replace(/\s+/g, '').length, 0)
+const noteTotalWords = notes.reduce((sum, item) => sum + item.wordCount, 0)
 const latestNoteDate = notes[0]?.date ?? '—'
 
 const friendTotalCount = friends.length

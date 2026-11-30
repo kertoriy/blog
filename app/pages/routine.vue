@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { routineDailyLogs, routinePlans, type RoutineCheckStatus } from '~/utils/content'
+import { ArrowLeft, ChartNoAxesColumnIncreasing } from 'lucide-vue-next'
+import RoutineDayFeed from '~/components/RoutineDayFeed.vue'
 import '~/assets/css/blog-routine.css'
 
 useSeoMeta({
@@ -20,67 +20,30 @@ function startOfWeek(date: string) {
   return shiftDate(date, -((weekday + 6) % 7))
 }
 
-const sortedLogs = [...routineDailyLogs].sort((a, b) => b.date.localeCompare(a.date))
-const logsByDate = new Map(sortedLogs.map(log => [log.date, log]))
-const initialDate = useState('routine-initial-date', () => sortedLogs[0]?.date ??
-  new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Shanghai' }).format(new Date()))
-const selectedDate = ref(initialDate.value)
-
-// 一次只展示一周。切换周时优先定位到该周最新的一天有记录的日期。
-const latestDateByWeek = new Map<string, string>()
-for (const { date } of sortedLogs) {
-  const monday = startOfWeek(date)
-  if (!latestDateByWeek.has(monday)) latestDateByWeek.set(monday, date)
-}
-const availableWeeks = [...latestDateByWeek.keys()]
-const weekStart = computed(() => startOfWeek(selectedDate.value))
-const earlierWeek = computed(() => availableWeeks.find(week => week < weekStart.value))
-const laterWeek = computed(() => availableWeeks.findLast(week => week > weekStart.value))
-const hasWeekNavigation = computed(() => Boolean(earlierWeek.value || laterWeek.value))
+const { data: index, error } = await useFetch('/api/routine/index.json', { baseURL: useRuntimeConfig().app.baseURL })
+if (!index.value) throw createError({ statusCode: 500, statusMessage: 'Unable to load routine index', cause: error.value })
+const { plans, days } = index.value
+const recordedDates = new Set(days.filter(day => day.recorded).map(day => day.date))
+// 静态托管也能按需取历史月份；没有记录的日期直接渲染空白卡。
+const months = new Set([...recordedDates].map(date => date.slice(0, 7)))
+prerenderRoutes(['/api/routine/index.json', ...[...months].map(month => `/api/routine/${month}/days.json`)])
+// 水合时先沿用静态 HTML 的日期，挂载后以访问当天为准。
+const renderedDay = useState('routine-render-day', routineToday)
+const today = useRoutineToday(renderedDay.value)
+const earliestRecord = days.findLast(day => day.recorded)?.date
+const firstDate = computed(() => earliestRecord && earliestRecord < today.value ? earliestRecord : today.value)
+const readingDate = useState<string | null>('routine-reading-date', () => null)
+const selectedDate = computed(() => {
+  const date = readingDate.value ?? today.value
+  if (date < firstDate.value) return firstDate.value
+  return date > today.value ? today.value : date
+})
+onBeforeRouteLeave((to, from) => {
+  if (to.name !== from.name) readingDate.value = null
+})
+const feed = useTemplateRef<InstanceType<typeof RoutineDayFeed>>('feed')
+const stickyHeader = useTemplateRef<HTMLElement>('stickyHeader')
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-const weekDates = computed(() => weekdays.map((weekday, index) => {
-  const date = shiftDate(weekStart.value, index)
-  return { date, weekday, label: date.slice(5), log: logsByDate.get(date) }
-}))
-
-function switchWeek(targetWeek?: string) {
-  if (!targetWeek) return
-  selectedDate.value = latestDateByWeek.get(targetWeek) ?? targetWeek
-}
-
-const dateDialog = useTemplateRef<HTMLDialogElement>('dateDialog')
-const dateDraft = ref('')
-
-function openDatePicker() {
-  dateDraft.value = selectedDate.value
-  dateDialog.value?.showModal()
-}
-
-// 确认后更新共用日期，作息和统计分别按该日期所在的周和统计范围更新。
-function applyDate() {
-  if (!dateDraft.value) return
-  selectedDate.value = dateDraft.value
-  dateDialog.value?.close()
-}
-
-const animateSchedule = ref(false)
-
-// 首次进入直接展示排程。切换日期时重新渲染行，逐行播放入场效果。
-watch(selectedDate, () => {
-  animateSchedule.value = true
-})
-
-const activeLog = computed(() => logsByDate.get(selectedDate.value))
-
-// 以计划事件的 ID 对齐当天记录。缺少记录时保留该事件和计划时间。
-const pairedSchedule = computed(() => {
-  const actualTimes = new Map<string, string>(activeLog.value?.items.map(item => [item.planId, item.actualTime]))
-
-  return routinePlans.map(plan => ({
-    plan,
-    actualTime: actualTimes.get(plan.id) ?? '—'
-  }))
-})
 
 const route = useRoute()
 const router = useRouter()
@@ -98,24 +61,22 @@ onMounted(() => {
 function toggleStatsView() {
   const query = { ...route.query }
   if (showStats.value) delete query.view
-  else query.view = 'stats'
+  else {
+    // 统计以点击时正在阅读的日期为准，返回后仍能接着浏览。
+    readingDate.value = feed.value?.currentDate() ?? selectedDate.value
+    query.view = 'stats'
+  }
   return router.push({ query })
 }
 
 watch(showStats, async (showing) => {
   await nextTick()
-  routinePage.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  if (showing) routinePage.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
   const heading = showing ? statsHeading.value : routineHeading.value
   heading?.focus({ preventScroll: true })
 })
 
-const completedStatuses = new Set<RoutineCheckStatus>(['completed', 'on-time', 'early', 'delayed'])
-const planIds = new Set(routinePlans.map(plan => plan.id))
-const completedCounts = Array.from(logsByDate, ([date, log]) => {
-  // 同一天的同一个事件只计一次，历史未完成记录保留原状态并排除在统计之外。
-  const checkedIds = new Set(log.items.filter(item => planIds.has(item.planId) && completedStatuses.has(item.status)).map(item => item.planId))
-  return { date, count: checkedIds.size }
-})
+const planIds = new Set(plans.map(plan => plan.id))
 
 const statsPeriods = {
   week: { label: '本周', chartTitle: '每日打卡' },
@@ -135,7 +96,11 @@ function endOfMonth(monthStart: string) {
 
 const statsBuckets = computed<StatsBucket[]>(() => {
   if (statsPeriod.value === 'week') {
-    return weekDates.value.map(day => ({ start: day.date, end: day.date, label: day.weekday }))
+    const monday = startOfWeek(selectedDate.value)
+    return weekdays.map((label, index) => {
+      const date = shiftDate(monday, index)
+      return { start: date, end: date, label }
+    })
   }
 
   const year = selectedDate.value.slice(0, 4)
@@ -182,7 +147,7 @@ const statsDateRange = computed(() => {
 })
 
 const statsSeries = computed(() => statsBuckets.value.map(bucket => {
-  const records = completedCounts.filter(record => record.date >= bucket.start && record.date <= bucket.end)
+  const records = days.filter(record => record.date <= today.value && record.date >= bucket.start && record.date <= bucket.end)
   // 无记录用空值表示，保留有记录但完成数为零的情况。
   const count = records.length ? records.reduce((total, record) => total + record.count, 0) : null
   return { ...bucket, count }
@@ -194,56 +159,28 @@ const statsScaleMax = computed(() => Math.max(1, statsPeriod.value === 'week' ? 
 <template>
   <div ref="routinePage" class="routine-page">
     <h1 ref="routineHeading" tabindex="-1" class="sr-only">作息打卡</h1>
-    <div class="routine-axis-stage" :role="showStats ? undefined : 'table'" :aria-label="showStats ? undefined : '作息时间对照'">
-      <!-- 两行共用吸顶容器，日期标签换行时表头会随之调整。 -->
-      <div class="routine-sticky-head" :role="showStats ? undefined : 'rowgroup'">
-        <div :role="showStats ? undefined : 'row'">
-          <div class="routine-topbar" :role="showStats ? undefined : 'cell'" :aria-colspan="showStats ? undefined : 3">
-            <button type="button" class="routine-stats-button" @click="toggleStatsView">
-              <ArrowLeft v-if="showStats" :size="14" aria-hidden="true" />
-              <ChartNoAxesColumnIncreasing v-else :size="14" aria-hidden="true" />
-              {{ showStats ? '返回作息' : '统计' }}
-            </button>
+    <div class="routine-axis-stage">
+      <div ref="stickyHeader" class="routine-sticky-head">
+        <div class="routine-topbar">
+          <button type="button" class="routine-stats-button" @click="toggleStatsView">
+            <ArrowLeft v-if="showStats" :size="14" aria-hidden="true" />
+            <ChartNoAxesColumnIncreasing v-else :size="14" aria-hidden="true" />
+            {{ showStats ? '返回作息' : '统计' }}
+          </button>
 
-            <div v-if="showStats" class="routine-week-picker routine-period-picker" role="group" aria-label="统计范围">
-              <div class="routine-date-tabs routine-period-tabs">
-                <label v-for="(period, key) in statsPeriods" :key="key" class="routine-date-tab">
-                  <input v-model="statsPeriod" class="sr-only" type="radio" name="routine-stats-period" :value="key">
-                  {{ period.label }}
-                </label>
-              </div>
+          <div v-if="showStats" class="routine-week-picker routine-period-picker" role="group" aria-label="统计范围">
+            <div class="routine-date-tabs routine-period-tabs">
+              <label v-for="(period, key) in statsPeriods" :key="key" class="routine-date-tab">
+                <input v-model="statsPeriod" class="sr-only" type="radio" name="routine-stats-period" :value="key">
+                {{ period.label }}
+              </label>
             </div>
-
-            <div v-else class="routine-week-picker" :class="{ 'has-week-navigation': hasWeekNavigation }" role="group" aria-label="切换打卡日期">
-              <button v-if="hasWeekNavigation" type="button" class="routine-week-button" :disabled="!earlierWeek" aria-label="上一周记录" @click="switchWeek(earlierWeek)">
-                <ChevronLeft :size="16" aria-hidden="true" />
-              </button>
-              <div class="routine-date-tabs">
-                <label v-for="entry in weekDates" :key="entry.date" class="routine-date-tab">
-                  <input v-model="selectedDate" class="sr-only" type="radio" name="routine-date" :value="entry.date" :aria-label="`${entry.weekday}，${entry.date}${entry.log ? '' : '，暂无记录'}`">
-                  <span class="routine-tab-weekday">{{ entry.weekday }}</span>
-                  <time :datetime="entry.date">{{ entry.label }}</time>
-                </label>
-              </div>
-              <button v-if="hasWeekNavigation" type="button" class="routine-week-button" :disabled="!laterWeek" aria-label="下一周记录" @click="switchWeek(laterWeek)">
-                <ChevronRight :size="16" aria-hidden="true" />
-              </button>
-            </div>
-
-            <button type="button" class="routine-date-picker-button" aria-haspopup="dialog" @click="openDatePicker">
-              <CalendarDays :size="14" aria-hidden="true" />
-              选择日期
-            </button>
           </div>
         </div>
-
-        <div v-if="!showStats" class="routine-axis-header" role="row">
-          <span class="routine-column-plan" role="columnheader">计划时间</span>
-          <span class="routine-column-event" role="columnheader">作息事件</span>
-          <span class="routine-column-actual" role="columnheader">实际时间</span>
+        <div v-if="!showStats" class="routine-axis-header" aria-hidden="true">
+          <span class="routine-column-plan">计划时间</span><span class="routine-column-event">作息事件</span><span class="routine-column-actual">实际时间</span>
         </div>
       </div>
-
       <section v-if="showStats" class="routine-stats-view" aria-labelledby="routine-stats-title">
         <h2 id="routine-stats-title" ref="statsHeading" class="sr-only" tabindex="-1">作息统计</h2>
         <header class="routine-stats-panel-header">
@@ -271,39 +208,10 @@ const statsScaleMax = computed(() => Math.max(1, statsPeriod.value === 'week' ? 
         </ul>
       </section>
 
-      <div v-else :key="selectedDate" class="routine-axis-body" :class="{ 'is-entering': animateSchedule }" role="rowgroup">
-        <div
-          v-for="(pair, index) in pairedSchedule"
-          :key="pair.plan.id"
-          class="routine-axis-row"
-          :style="{ '--routine-row-delay': `${Math.min(index * 26, 320)}ms` }"
-          role="row"
-        >
-          <div class="routine-time-cell routine-column-plan" role="cell">
-            <div class="routine-time routine-row-label">{{ pair.plan.time }}</div>
-          </div>
-
-          <div class="routine-event-cell routine-column-event" role="cell">
-            <div class="routine-event routine-row-label">{{ pair.plan.title }}</div>
-          </div>
-
-          <div class="routine-time-cell routine-column-actual" role="cell">
-            <div class="routine-time routine-row-label">{{ pair.actualTime }}</div>
-          </div>
-        </div>
-      </div>
+      <RoutineDayFeed v-else ref="feed" :initial-date="readingDate" :first-date="firstDate" :today="today" :header="stickyHeader" v-slot="{ date }">
+        <RoutineDayRecord v-if="date === today || recordedDates.has(date)" :date="date" :plans="plans" :recorded="recordedDates.has(date)" />
+        <div v-else class="routine-blank-day"><span class="sr-only">当天暂无打卡记录</span></div>
+      </RoutineDayFeed>
     </div>
-
-    <dialog ref="dateDialog" class="routine-dialog routine-date-dialog" aria-labelledby="routine-date-picker-title">
-      <form class="routine-date-form" @submit.prevent="applyDate">
-        <h2 id="routine-date-picker-title">选择日期</h2>
-        <label for="routine-picker-date" class="sr-only">作息日期</label>
-        <input id="routine-picker-date" v-model="dateDraft" class="routine-picker-input" type="date" min="0001-01-01" max="9999-12-26" required autofocus>
-        <div class="routine-picker-actions">
-          <button type="button" class="ui-btn" @click="dateDialog?.close()">取消</button>
-          <button type="submit" class="ui-btn-primary">查看当天</button>
-        </div>
-      </form>
-    </dialog>
   </div>
 </template>

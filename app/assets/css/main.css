@@ -212,6 +212,12 @@
 
 /* 全局共用组件基元放入 @layer components，保证页面上的 Tailwind 工具类可直接覆盖而无需 !important */
 @layer components {
+  .feed-date-pill {
+    @apply inline-flex h-[24px] items-center rounded-full border border-border/80 px-3 font-mono text-[11.5px] font-medium leading-none tabular-nums text-ink-muted transition-[border-color,color] duration-150;
+    background-color: var(--ui-nav-active-bg);
+  }
+
+
   .ui-page {
     @apply grid w-full gap-4;
   }

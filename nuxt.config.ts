@@ -28,7 +28,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
   appConfig: { blogVersion },
-  // 文章和碎碎念通过 eager glob 加载；开发时文件变化后重启 Nuxt，
+  // 开发时内容文件变化后重启 Nuxt，
   // 避免服务端模块缓存继续输出旧内容。生产构建不依赖这个监听。
   watch: ['../README.md', /^content\/(?:articles|notes)\/.*\.md$/],
   css: [
@@ -45,12 +45,14 @@ export default defineNuxtConfig({
     '~/assets/css/article-reader.css'
   ],
   nitro: {
+    serverAssets: [{ baseName: 'routine', dir: join(process.cwd(), 'app/content'), pattern: 'routine.md' }],
     prerender: {
       crawlLinks: true,
       routes: [
         '/',
         '/library',
         '/notes',
+        '/routine',
         '/archive',
         '/sites',
         '/friends',
@@ -62,7 +64,17 @@ export default defineNuxtConfig({
   },
   vite: {
     plugins: [
-      tailwindcss()
+      tailwindcss(),
+      {
+        name: 'note-word-count',
+        enforce: 'pre',
+        load(id) {
+          if (!id.endsWith('.md?note-word-count')) return
+          // 首页统计和筛选只需字数与文件名，正文保留为独立的懒加载模块。
+          const raw = readFileSync(id.split('?')[0]!, 'utf8')
+          return 'export default ' + raw.replace(/\s+/g, '').length
+        }
+      }
     ],
     optimizeDeps: {
       include: ['lucide-vue-next', 'chart.js']

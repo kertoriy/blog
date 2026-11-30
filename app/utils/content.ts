@@ -8,7 +8,7 @@
  * - 友链：`app/content/friends.md`
  * - 碎碎念：`app/content/notes/*.md`（一条记录一个文件，文件名格式见下方注释）
  * - 关于页面：`app/content/about.md`
- * - 作息计划与打卡：`app/content/routine.md`
+ * - 作息计划与打卡单独通过服务端按月加载：`app/content/routine.md`
  *
  * 日常维护只需编辑上述数据文件，无需改动组件代码。
  */
@@ -16,10 +16,8 @@
 import { parse } from 'yaml'
 import aboutRaw from '~/content/about.md?raw'
 import friendsRaw from '~/content/friends.md?raw'
-import routineRaw from '~/content/routine.md?raw'
 import siteRaw from '~/content/site.md?raw'
 import sitesRaw from '~/content/sites.md?raw'
-import { renderMarkdown } from './markdown'
 
 // 结构化页面依赖稳定的字段和关联 ID；从 Markdown 的 YAML 配置区读取，
 // 配置缺失或格式错误时直接提示文件名，避免静默丢失数据。
@@ -45,7 +43,6 @@ function contentItems<T>(data: Record<string, unknown>, filename: string): T[] {
 
 const aboutFile = parseContentDocument(aboutRaw, 'about.md')
 const friendsFile = parseContentDocument(friendsRaw, 'friends.md')
-const routineFile = parseContentDocument(routineRaw, 'routine.md')
 const siteFile = parseContentDocument(siteRaw, 'site.md')
 const sitesFile = parseContentDocument(sitesRaw, 'sites.md')
 
@@ -161,21 +158,18 @@ export interface NoteItem {
   date: string
   /** 统一标签（与顶部筛选栏一一对应） */
   tag: NoteTag
-  /** Markdown 源文，用于站点统计 */
-  content: string
-  /** 经过 HTML 转义和 Markdown 渲染的正文 */
-  html: string
+  wordCount: number
 }
 
-const noteFileModules = import.meta.glob<string>('../content/notes/*.md', {
-  query: '?raw',
+const noteWordCounts = import.meta.glob<number>('../content/notes/*.md', {
+  query: '?note-word-count',
   import: 'default',
   eager: true
 })
 
 const NOTE_FILE_PATTERN = /^(\d{4}-\d{2}-\d{2})-([^\s-]+)(?:-(\d+))?$/
 
-function parseNoteFile(baseName: string, raw: string): NoteItem | null {
+function parseNoteFile(baseName: string, wordCount: number): NoteItem | null {
   const matched = baseName.match(NOTE_FILE_PATTERN)
   const [, date, tag] = matched ?? []
   const month = date ? Number(date.slice(5, 7)) : 0
@@ -198,12 +192,7 @@ function parseNoteFile(baseName: string, raw: string): NoteItem | null {
     return null
   }
 
-  const content = raw
-    .replace(/^\uFEFF/, '')
-    .replace(/\r\n?/g, '\n')
-    .trim()
-
-  if (!content) {
+  if (!wordCount) {
     if (import.meta.dev) {
       console.warn(`[碎碎念] 跳过内容为空的文件：${baseName}.md`)
     }
@@ -214,15 +203,14 @@ function parseNoteFile(baseName: string, raw: string): NoteItem | null {
     id: baseName,
     date,
     tag: tag as NoteTag,
-    content,
-    html: renderMarkdown(content, { preserveLineBreaks: true }).html
+    wordCount
   }
 }
 
-export const notes: NoteItem[] = Object.entries(noteFileModules)
-  .map(([path, raw]) => parseNoteFile(path.split('/').pop()?.replace(/\.md$/, '') ?? '', raw))
+export const notes: NoteItem[] = Object.entries(noteWordCounts)
+  .map(([path, wordCount]) => parseNoteFile(path.split('/').pop()?.replace(/\.md$/, '') ?? '', wordCount))
   .filter((note): note is NoteItem => note !== null)
-  .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+  .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id, 'zh-CN', { numeric: true }))
 
 /* -------------------------------------------------------------------------- */
 /* 关于页面                                                                    */
@@ -357,53 +345,3 @@ export const aboutGames = aboutFile.games as AboutGame[]
 export const aboutPersonality = aboutFile.personality as AboutPersonality
 export const aboutFutureStatus = aboutFile.futureStatus as AboutFutureStatus
 export const aboutSocials = aboutFile.socials as AboutSocial[]
-
-/* -------------------------------------------------------------------------- */
-/* 作息打卡                                                                    */
-/* -------------------------------------------------------------------------- */
-
-export interface RoutinePlanItem {
-  id: string
-  time: string
-  start: string
-  end: string
-  title: string
-  desc: string
-  advice?: string
-  category: '生活' | '工作' | '休整' | '就餐' | '学习' | '娱乐' | '睡眠'
-  icon: string
-}
-
-// Studio 确认实际时间后写入 completed，保留旧状态以读取历史记录。
-export type RoutineCheckStatus = 'completed' | 'on-time' | 'early' | 'delayed' | 'pending' | 'skipped'
-
-export interface RoutineCheckItem {
-  planId: string
-  actualTime: string
-  status: RoutineCheckStatus
-  statusText: string
-  note: string
-}
-
-export interface RoutineDailyLog {
-  date: string
-  weekday: string
-  tag: string
-  summary: string
-  completionRate: number
-  items: RoutineCheckItem[]
-}
-
-export interface RoutineMeta {
-  title: string
-  subtitle: string
-  targetWakeup: string
-  targetBedtime: string
-  targetSleepHours: number
-  targetDeepWorkHours: number
-  streakDays: number
-}
-
-export const routineMeta = routineFile.meta as RoutineMeta
-export const routinePlans = routineFile.plans as RoutinePlanItem[]
-export const routineDailyLogs = routineFile.dailyLogs as RoutineDailyLog[]

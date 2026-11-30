@@ -64,7 +64,7 @@ const noteDateDistribution = computed(() => {
     const label = item.date.slice(5)
     const entry = map.get(label) ?? { count: 0, words: 0 }
     entry.count += 1
-    entry.words += item.content.replace(/\s+/g, '').length
+    entry.words += item.wordCount
     map.set(label, entry)
   }
   return Array.from(map.entries()).map(([date, stats]) => ({

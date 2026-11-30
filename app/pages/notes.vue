@@ -11,7 +11,6 @@ useSeoMeta({
 const pageRef = ref<HTMLElement | null>(null)
 const tabsWrapRef = ref<HTMLElement | null>(null)
 const tabBtnRefs = ref<Record<string, HTMLButtonElement | null>>({})
-const loadMoreSentinel = ref<HTMLElement | null>(null)
 const isToolbarStuck = ref(false)
 
 const activeTag = ref<'全部' | NoteTag>('全部')
@@ -103,31 +102,18 @@ watch([activeTag, hoveredTag], () => {
 
 const tagTabs = computed<Array<'全部' | NoteTag>>(() => ['全部', ...noteTags])
 
-const tagToneClass: Record<NoteTag, string> = {
-  随想: 'is-tag-thought',
-  折腾: 'is-tag-tinker',
-  灵感: 'is-tag-idea',
-  日常: 'is-tag-daily'
+// 索引已按日期和同日序号排序；换标签时从该分类的第一批重新浏览。
+const displayNotes = computed<NoteItem[]>(() => activeTag.value === '全部'
+  ? notes
+  : notes.filter(note => note.tag === activeTag.value))
+
+function selectTag(tag: '全部' | NoteTag) {
+  if (activeTag.value === tag) return
+  activeTag.value = tag
+  const sheet = pageRef.value?.closest('.blog-sheet')
+  if (sheet && getComputedStyle(sheet).overflowY === 'auto') sheet.scrollTop = 0
+  else window.scrollTo(0, 0)
 }
-
-const displayNotes = computed<NoteItem[]>(() => {
-  const filtered = activeTag.value === '全部'
-    ? notes
-    : notes.filter(item => item.tag === activeTag.value)
-
-  return [...filtered].sort((a, b) => b.date.localeCompare(a.date))
-})
-
-const {
-  visibleItems: visibleNotes,
-  hasMore,
-  isLoadingMore,
-  loadMore
-} = useScrollLoad(displayNotes, loadMoreSentinel, {
-  initialSize: 5,
-  step: 5,
-  resetKey: () => activeTag.value
-})
 
 </script>
 
@@ -163,7 +149,7 @@ const {
             @mouseenter="hoveredTag = tab"
             @focus="hoveredTag = tab"
             @blur="hoveredTag = null"
-            @click="activeTag = tab"
+            @click="selectTag(tab)"
           >
             {{ tab }}
           </button>
@@ -171,43 +157,11 @@ const {
       </div>
     </div>
 
-    <!-- 居中极简碎碎念流：单独居中时间胶囊 + 标签融入卡片右下角排版水印 -->
-    <template v-if="displayNotes.length">
-      <ol class="chat-feed" aria-label="碎碎念消息流">
-        <li v-for="note in visibleNotes" :key="note.id" class="chat-entry">
-          <div class="chat-meta-row">
-            <time class="chat-time-pill" :datetime="note.date">{{ note.date }}</time>
-          </div>
-
-          <article class="chat-bubble" :class="tagToneClass[note.tag]">
-            <!-- 标签低透明大字背景水印（呼应首页/关于页水印语言） -->
-            <span class="chat-tag-watermark" aria-hidden="true">
-              <span class="chat-tag-watermark-hash">#</span>{{ note.tag }}
-            </span>
-
-            <!-- 渲染器会先转义原始 HTML，避免 Markdown 内容注入页面 -->
-            <!-- eslint-disable-next-line vue/no-v-html -->
-            <div class="chat-body" v-html="note.html" />
-          </article>
-        </li>
-      </ol>
-
-      <!-- 触底滚动加载哨兵 -->
-      <div ref="loadMoreSentinel" class="scroll-load-sentinel" aria-live="polite">
-        <span v-if="isLoadingMore" class="scroll-load-status">
-          <span class="scroll-load-spinner" aria-hidden="true" />
-          <span>正在加载更多…</span>
-        </span>
-        <button v-else-if="hasMore" type="button" class="scroll-load-trigger" @click="loadMore">
-          继续加载更多
-        </button>
-        <span v-else class="scroll-load-end">已到底部</span>
-      </div>
-    </template>
+    <NotesFeed v-if="displayNotes.length" :key="activeTag" :items="displayNotes" :filter="activeTag" />
 
     <div v-else class="notes-empty">
       <p class="m-0 text-sm font-medium text-ink">当前标签下还没有碎碎念</p>
-      <button v-if="activeTag !== '全部'" type="button" class="ui-btn mt-4" @click="activeTag = '全部'">
+      <button v-if="activeTag !== '全部'" type="button" class="ui-btn mt-4" @click="selectTag('全部')">
         查看全部
       </button>
     </div>

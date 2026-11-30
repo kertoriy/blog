@@ -158,7 +158,9 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
         continue
       }
       if (image?.src) {
-        const layout = image.width === null ? '' : ' style="width:' + image.width + '%;margin-left:' + ((100 - image.width) * image.position / 100) + '%;margin-right:0"'
+        // 只输出解析器校验过的数值；显式高度保留整张图片，未设高度时沿用原比例。
+        const height = image.height === null ? '' : ';height:' + image.height + 'px;object-fit:fill'
+        const layout = image.width === null ? '' : ' style="width:' + image.width + '%;margin-left:' + ((100 - image.width) * image.position / 100) + '%;margin-right:0' + height + '"'
         blocks.push('<img class="md-image" src="' + escapeHtml(image.src) + '" alt="' + escapeHtml(image.alt) + '"' + layout + ' loading="lazy" decoding="async">')
         i++
         continue

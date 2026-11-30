@@ -71,10 +71,10 @@
   }
 
   /* =========================================================
-     单中轴居中碎碎念流（无头像昵称、无连接线、宽屏克制居中）
+     碎碎念卡片填满内容区，左右留白由页面容器统一控制。
      ========================================================= */
   .chat-feed {
-    @apply mx-auto my-0 flex w-full max-w-[740px] list-none flex-col gap-7 pt-2 pb-2 pl-0;
+    @apply my-0 flex w-full min-w-0 list-none flex-col gap-7 pt-2 pb-2 pl-0;
   }
 
   .chat-entry {
@@ -86,12 +86,7 @@
     @apply flex items-center justify-center;
   }
 
-  .chat-time-pill {
-    @apply inline-flex h-[24px] items-center rounded-full border border-border/80 px-3 font-mono text-[11.5px] font-medium leading-none tabular-nums text-ink-muted transition-[border-color,color] duration-150;
-    background-color: var(--ui-nav-active-bg);
-  }
-
-  .chat-entry:hover .chat-time-pill {
+  .chat-entry:hover .feed-date-pill {
     border-color: var(--ui-border-strong);
     color: var(--ui-ink-secondary);
   }
@@ -245,7 +240,7 @@
 
   /* 空状态 */
   .notes-empty {
-    @apply mx-auto flex w-full max-w-[740px] flex-col items-center justify-center rounded-card border border-dashed border-border py-14 text-center;
+    @apply flex w-full min-w-0 flex-col items-center justify-center rounded-card border border-dashed border-border py-14 text-center;
     background-color: var(--ui-bar-bg);
   }
 
