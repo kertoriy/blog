@@ -129,7 +129,7 @@ useSeoMeta({
       </div>
       <div class="article-hero-scrim" aria-hidden="true" />
 
-      <div class="article-hero-center">
+      <div class="article-hero-center" tabindex="0" aria-label="文章封面信息">
         <h1 class="article-hero-title">
           {{ article.title }}
         </h1>

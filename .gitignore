@@ -42,3 +42,6 @@ Desktop.ini
 # Local Caddy runtime data (if bind-mounted)
 caddy_data
 caddy_config
+
+# Studio 迁移时保留的本机备份
+app/content/.studio-backups/

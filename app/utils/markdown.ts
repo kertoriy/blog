@@ -1,4 +1,4 @@
-import { readArticleImageBlock } from './articleImageMarkdown.ts'
+import { readArticleGalleryBlock, readArticleImageBlock, readArticleImageTextBlock } from './articleImageMarkdown.ts'
 
 export interface TocHeading {
   id: string
@@ -150,6 +150,36 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       continue
     }
 
+    // 图文模板文字仍按 Markdown 行内格式渲染，图片地址与普通图片使用同一校验。
+    if (!(lines[i - 1] ?? '').trim()) {
+      const imageText = readArticleImageTextBlock(lines, i)
+      if (imageText && !(lines[i + imageText.consumed] ?? '').trim()) {
+        const image = imageText.item.src
+          ? '<img class="md-image-text-image" src="' + escapeHtml(imageText.item.src) + '" alt="' + escapeHtml(imageText.item.alt) + '" loading="lazy" decoding="async">'
+          : '<span class="md-image-text-empty" aria-hidden="true"></span>'
+        const paragraphs = imageText.text.split(/\n{2,}/).filter(part => part.trim())
+        const text = '<div class="md-image-text-content">' + paragraphs.map(part => '<p>' + part.split('\n').map(renderInline).join('<br>') + '</p>').join('') + '</div>'
+        blocks.push('<div class="md-image-text md-image-text-' + imageText.side + '">' + (imageText.side === 'left' ? image + text : text + image) + '</div>')
+        i += imageText.consumed
+        continue
+      }
+    }
+
+    // 图片模板仍以 Markdown 文字保存，只输出经过校验的图片地址和文字。
+    if (!(lines[i - 1] ?? '').trim()) {
+      const gallery = readArticleGalleryBlock(lines, i)
+      if (gallery && !(lines[i + gallery.consumed] ?? '').trim()) {
+        if (gallery.items.some(item => item.src)) {
+          const items = gallery.items.map(item => item.src
+            ? '<img src="' + escapeHtml(item.src) + '" alt="' + escapeHtml(item.alt) + '" loading="lazy" decoding="async">'
+            : '<span class="md-gallery-empty" aria-hidden="true"></span>').join('')
+          blocks.push('<div class="md-gallery md-gallery-' + gallery.columns + '">' + items + '</div>')
+        }
+        i += gallery.consumed
+        continue
+      }
+    }
+
     // 保存的空框只用于 Studio 排版，博客跳过标记，保留前后两个正文段落。
     if (!(lines[i - 1] ?? '').trim() && !(lines[i + 1] ?? '').trim()) {
       const image = readArticleImageBlock(line)
@@ -160,7 +190,8 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       if (image?.src) {
         // 只输出解析器校验过的数值；显式高度保留整张图片，未设高度时沿用原比例。
         const height = image.height === null ? '' : ';height:' + image.height + 'px;object-fit:fill'
-        const layout = image.width === null ? '' : ' style="width:' + image.width + '%;margin-left:' + ((100 - image.width) * image.position / 100) + '%;margin-right:0' + height + '"'
+        const offset = image.offsetX || image.offsetY ? ';transform:translate(' + image.offsetX + 'px,' + image.offsetY + 'px);position:relative;z-index:1' : ''
+        const layout = image.width === null ? '' : ' style="width:' + image.width + '%;margin-left:' + ((100 - image.width) * image.position / 100) + '%;margin-right:0' + height + offset + '"'
         blocks.push('<img class="md-image" src="' + escapeHtml(image.src) + '" alt="' + escapeHtml(image.alt) + '"' + layout + ' loading="lazy" decoding="async">')
         i++
         continue
