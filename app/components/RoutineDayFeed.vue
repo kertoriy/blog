@@ -1,3 +1,14 @@
+<template>
+  <div ref="list" class="routine-day-feed grid gap-7 py-3">
+    <button v-if="newest < lastDay" :key="'newer-' + days.length" ref="before" type="button" class="routine-load-days mx-auto min-h-8 cursor-pointer rounded-full border border-border bg-surface px-3 text-xs text-ink-secondary hover:text-ink" @click="extend(true)">加载更新的日期</button>
+    <section v-for="day in days" :key="day.date" :data-routine-day="day.date" :aria-label="day.date" class="routine-day">
+      <h2 class="routine-day-heading m-0 mb-2.5 flex justify-center"><time class="feed-date-pill" :datetime="day.date" :title="day.weekday" :aria-label="day.date + ' ' + day.weekday">{{ day.date }}</time></h2>
+      <div class="routine-day-card rounded-card border border-border bg-canvas px-3 py-3 sm:px-4"><slot :date="day.date" /></div>
+    </section>
+    <button v-if="oldest > firstDay" :key="'older-' + days.length" ref="after" type="button" class="routine-load-days mx-auto min-h-8 cursor-pointer rounded-full border border-border bg-surface px-3 text-xs text-ink-secondary hover:text-ink" @click="extend(false)">加载更早的日期</button>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
@@ -106,13 +117,8 @@ watch([before, after], ([upper, lower], _, onCleanup) => {
 }, { flush: 'post' })
 </script>
 
-<template>
-  <div ref="list" class="routine-day-feed">
-    <button v-if="newest < lastDay" :key="'newer-' + days.length" ref="before" type="button" class="routine-load-days" @click="extend(true)">加载更新的日期</button>
-    <section v-for="day in days" :key="day.date" :data-routine-day="day.date" :aria-label="day.date" class="routine-day">
-      <h2 class="routine-day-heading"><time class="feed-date-pill" :datetime="day.date" :title="day.weekday" :aria-label="day.date + ' ' + day.weekday">{{ day.date }}</time></h2>
-      <div class="routine-day-card"><slot :date="day.date" /></div>
-    </section>
-    <button v-if="oldest > firstDay" :key="'older-' + days.length" ref="after" type="button" class="routine-load-days" @click="extend(false)">加载更早的日期</button>
-  </div>
-</template>
+<style>
+.routine-day-feed {
+  overflow-anchor: none;
+}
+</style>

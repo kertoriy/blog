@@ -28,24 +28,18 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
   appConfig: { blogVersion },
+  // 密钥只放在服务端 runtimeConfig，不能放入 public 或 appConfig。
+  runtimeConfig: {
+    cos: { secretId: '', secretKey: '', bucket: '', region: '', publicBaseUrl: '' },
+    openai: { apiKey: '', baseUrl: 'https://api.openai.com/v1', model: '' },
+    modelService: { apiKey: '', baseUrl: '', model: '' }
+  },
   // 开发时内容文件变化后重启 Nuxt，
   // 避免服务端模块缓存继续输出旧内容。生产构建不依赖这个监听。
-  watch: ['../README.md', /^content\/(?:articles|notes)\/.*\.md$/],
-  css: [
-    '~/assets/css/main.css',
-    '~/assets/css/blog-shell.css',
-    '~/assets/css/blog-home.css',
-    '~/assets/css/library-honeycomb.css',
-    '~/assets/css/blog-archive.css',
-    '~/assets/css/blog-notes.css',
-    '~/assets/css/blog-sites.css',
-    '~/assets/css/blog-friends.css',
-    '~/assets/css/blog-trash.css',
-    '~/assets/css/blog-about.css',
-    '~/assets/css/article-reader.css'
-  ],
+  watch: ['../README.md', /^content\/(?:articles|notes)\/.*\.md$/, /^content\/config\/.*\.md$/],
+  css: ['~/assets/css/main.css'],
   nitro: {
-    serverAssets: [{ baseName: 'routine', dir: join(process.cwd(), 'app/content'), pattern: 'routine.md' }],
+    serverAssets: [{ baseName: 'routine', dir: join(process.cwd(), 'app/content/config'), pattern: 'routine.md' }],
     prerender: {
       crawlLinks: true,
       routes: [

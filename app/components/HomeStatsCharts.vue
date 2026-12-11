@@ -1,3 +1,85 @@
+<template>
+  <div class="blog-stats-detail grid gap-4 grid-cols-3 @max-[920px]/blog-content:grid-cols-1">
+    <div class="blog-stats-panel flex flex-col bg-canvas p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out">
+      <div class="blog-stats-panel-header mb-3.5 flex items-center justify-between gap-2">
+        <p class="m-0 text-[13.5px] font-semibold text-ink">
+          <span>近七日访问趋势</span>
+        </p>
+        <span class="blog-chart-badge inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] text-ink-muted">7D</span>
+      </div>
+      <div class="blog-chart-box relative h-[clamp(185px,28dvh,245px)] w-full">
+        <canvas ref="visitCanvas" aria-label="近七日访问趋势折线图" />
+      </div>
+    </div>
+
+    <div class="blog-stats-panel flex flex-col bg-canvas p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out">
+      <div class="blog-stats-panel-header mb-3.5 flex items-center justify-between gap-2">
+        <p class="m-0 text-[13.5px] font-semibold text-ink">
+          <span>{{ notesTitle }}</span>
+        </p>
+        <div class="blog-chart-switch inline-flex items-center gap-0.5 rounded-full p-0.5" role="group" aria-label="切换碎碎念分布维度">
+          <button
+            type="button"
+            class="blog-chart-tab cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-[11.5px] font-medium transition-colors duration-150"
+            :class="notesMode === 'tag' ? 'is-active bg-canvas text-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
+            @click="notesMode = 'tag'"
+          >
+            标签
+          </button>
+          <button
+            type="button"
+            class="blog-chart-tab cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-[11.5px] font-medium transition-colors duration-150"
+            :class="notesMode === 'date' ? 'is-active bg-canvas text-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
+            @click="notesMode = 'date'"
+          >
+            时间
+          </button>
+        </div>
+      </div>
+      <div class="blog-chart-box relative h-[clamp(185px,28dvh,245px)] w-full">
+        <canvas ref="notesCanvas" :aria-label="notesTitle" />
+      </div>
+    </div>
+
+    <div class="blog-stats-panel flex flex-col bg-canvas p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out">
+      <div class="blog-stats-panel-header mb-3.5 flex items-center justify-between gap-2">
+        <p class="m-0 text-[13.5px] font-semibold text-ink">
+          <span>{{ distTitle }}</span>
+        </p>
+        <div class="blog-chart-switch inline-flex items-center gap-0.5 rounded-full p-0.5" role="group" aria-label="切换内容分布维度">
+          <button
+            type="button"
+            class="blog-chart-tab cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-[11.5px] font-medium transition-colors duration-150"
+            :class="distMode === 'library' ? 'is-active bg-canvas text-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
+            @click="distMode = 'library'"
+          >
+            文库
+          </button>
+          <button
+            type="button"
+            class="blog-chart-tab cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-[11.5px] font-medium transition-colors duration-150"
+            :class="distMode === 'friends' ? 'is-active bg-canvas text-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
+            @click="distMode = 'friends'"
+          >
+            友链
+          </button>
+          <button
+            type="button"
+            class="blog-chart-tab cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-[11.5px] font-medium transition-colors duration-150"
+            :class="distMode === 'words' ? 'is-active bg-canvas text-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
+            @click="distMode = 'words'"
+          >
+            字数
+          </button>
+        </div>
+      </div>
+      <div class="blog-chart-box relative h-[clamp(185px,28dvh,245px)] w-full">
+        <canvas ref="distCanvas" :aria-label="distTitle" />
+      </div>
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
 import {
   ArcElement,
@@ -412,84 +494,16 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<template>
-  <div class="blog-stats-detail">
-    <div class="blog-stats-panel">
-      <div class="blog-stats-panel-header">
-        <p class="blog-stats-panel-title">
-          <span>近七日访问趋势</span>
-        </p>
-        <span class="blog-chart-badge">7D</span>
-      </div>
-      <div class="blog-chart-box">
-        <canvas ref="visitCanvas" aria-label="近七日访问趋势折线图" />
-      </div>
-    </div>
+<style>
+.blog-chart-badge {
+  background-color: var(--ui-bar-bg);
+}
 
-    <div class="blog-stats-panel">
-      <div class="blog-stats-panel-header">
-        <p class="blog-stats-panel-title">
-          <span>{{ notesTitle }}</span>
-        </p>
-        <div class="blog-chart-switch" role="group" aria-label="切换碎碎念分布维度">
-          <button
-            type="button"
-            class="blog-chart-tab"
-            :class="{ 'is-active': notesMode === 'tag' }"
-            @click="notesMode = 'tag'"
-          >
-            标签
-          </button>
-          <button
-            type="button"
-            class="blog-chart-tab"
-            :class="{ 'is-active': notesMode === 'date' }"
-            @click="notesMode = 'date'"
-          >
-            时间
-          </button>
-        </div>
-      </div>
-      <div class="blog-chart-box">
-        <canvas ref="notesCanvas" :aria-label="notesTitle" />
-      </div>
-    </div>
+.blog-chart-switch {
+  background-color: var(--ui-bar-bg);
+}
 
-    <div class="blog-stats-panel">
-      <div class="blog-stats-panel-header">
-        <p class="blog-stats-panel-title">
-          <span>{{ distTitle }}</span>
-        </p>
-        <div class="blog-chart-switch" role="group" aria-label="切换内容分布维度">
-          <button
-            type="button"
-            class="blog-chart-tab"
-            :class="{ 'is-active': distMode === 'library' }"
-            @click="distMode = 'library'"
-          >
-            文库
-          </button>
-          <button
-            type="button"
-            class="blog-chart-tab"
-            :class="{ 'is-active': distMode === 'friends' }"
-            @click="distMode = 'friends'"
-          >
-            友链
-          </button>
-          <button
-            type="button"
-            class="blog-chart-tab"
-            :class="{ 'is-active': distMode === 'words' }"
-            @click="distMode = 'words'"
-          >
-            字数
-          </button>
-        </div>
-      </div>
-      <div class="blog-chart-box">
-        <canvas ref="distCanvas" :aria-label="distTitle" />
-      </div>
-    </div>
-  </div>
-</template>
+.blog-chart-tab.is-active {
+  box-shadow: var(--ui-shadow-control);
+}
+</style>

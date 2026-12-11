@@ -1,11 +1,245 @@
+<template>
+  <div class="trash-page relative flex w-full flex-col justify-between gap-3 py-1 select-none">
+    <!-- 工具栏对齐正文边缘，放在舞台外以免按钮的焦点轮廓被裁切。 -->
+    <div class="trash-toolbar pointer-events-none absolute inset-x-0 top-1 z-20 flex items-center justify-between gap-2">
+      <!-- 左上角：常驻 COMBO 连击计数 -->
+      <div
+        ref="comboBadgeRef"
+        class="trash-combo-badge inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 font-mono text-[12px] font-bold tracking-[0.04em] transition-[border-color,background-color,color] duration-150"
+        :class="combo > 0 ? 'is-active text-accent-ink' : 'border-border/80 text-ink-muted'"
+        aria-live="polite"
+      >
+        <span class="trash-combo-label text-[11px] font-bold tracking-[0.08em] opacity-80">COMBO</span>
+        <strong class="trash-combo-value text-[13.5px] font-extrabold tabular-nums">×{{ combo }}</strong>
+      </div>
+
+      <button
+        type="button"
+        class="trash-edit-btn pointer-events-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] transition-[border-color,color,background-color] duration-150"
+        :class="isEditingTarget ? 'is-active font-semibold text-accent-ink' : 'border-border/80 font-medium text-ink-secondary hover:border-border-strong hover:text-ink'"
+        :title="isEditingTarget ? '完成编辑挂牌对象' : '编辑挂牌对象名称'"
+        :aria-label="isEditingTarget ? '完成编辑挂牌对象' : '编辑挂牌对象名称'"
+        @mousedown.prevent
+        @click="toggleEditTarget"
+      >
+        <Check v-if="isEditingTarget" :size="13.5" aria-hidden="true" />
+        <Pencil v-else :size="13" aria-hidden="true" />
+        <span>{{ isEditingTarget ? '完成' : '编辑对象' }}</span>
+      </button>
+    </div>
+
+    <!-- 中间互动舞台 -->
+    <section
+      ref="stageRef"
+      class="trash-stage relative flex min-h-100 flex-1 flex-col items-center justify-center overflow-hidden rounded-[22px] px-6 py-5 select-none"
+      aria-label="赛博情绪宣泄舞台"
+    >
+      <div class="trash-stage-bg pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <span class="trash-stage-aura absolute top-1/2 left-1/2 h-115 w-115 -translate-x-1/2 -translate-y-1/2 rounded-full" />
+        <span class="trash-stage-dots absolute inset-0 opacity-55" />
+        <span class="trash-stage-watermark absolute right-6 bottom-1 font-sans text-[clamp(76px,12cqi,148px)] font-extrabold leading-none tracking-[0.08em]">VENT</span>
+      </div>
+
+      <!-- 中央 IP 形象 + 挂在脖子中间的囚犯牌（仅展示受击，不可直接点击） -->
+      <div class="trash-mascot-zone relative z-10 flex flex-col items-center">
+        <div
+          ref="mascotRef"
+          class="trash-mascot-actor relative inline-flex items-center justify-center"
+        >
+          <img
+            :src="mascotSrc"
+            :alt="trashContent.mascotAlt ?? '赛博情绪受气包小猪 IP 形象'"
+            class="trash-mascot-img block object-contain size-[clamp(235px,37dvh,296px)] @max-[760px]/blog-content:size-52.5"
+            draggable="false"
+            @load="scheduleLayoutSync"
+          >
+
+          <!-- 紧贴 Q 版呆傻小猪脖颈的绕脖挂绳（落在圆润颈窝处，随身体形变而不脱离） -->
+          <svg class="trash-neck-collar pointer-events-none absolute inset-0 z-15 block size-full" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+            <path
+              d="M26.0 59.2 Q50 68.4 74.0 59.2"
+              stroke="#533240"
+              stroke-opacity="0.14"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            />
+            <path
+              d="M25.6 58.2 Q50 67.6 74.4 58.2"
+              stroke="#533240"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+            <path
+              d="M26.2 58.5 Q50 67.6 73.8 58.5"
+              stroke="#ebd8bd"
+              stroke-width="0.78"
+              stroke-linecap="round"
+            />
+          </svg>
+
+          <!-- 囚犯同款挂脖牌（双垂绳从绕脖绳垂落至牌孔，受击时绕颈部中心稳稳钟摆晃动） -->
+          <div
+            ref="placardRef"
+            class="trash-placard absolute top-[61.0%] left-1/2 z-20 flex w-[42%] -translate-x-1/2 flex-col items-center"
+            :class="{ 'is-editing': isEditingTarget }"
+          >
+            <svg class="trash-placard-rope pointer-events-none relative z-2 block w-full overflow-visible" viewBox="0 0 120 26" fill="none" aria-hidden="true">
+              <path
+                d="M20.5 1.1 Q21.2 13 22 25.2"
+                stroke="#533240"
+                stroke-width="4.2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M20.5 1.1 Q21.2 13 22 25.2"
+                stroke="#ebd8bd"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <path
+                d="M99.5 1.1 Q98.8 13 98 25.2"
+                stroke="#533240"
+                stroke-width="4.2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M99.5 1.1 Q98.8 13 98 25.2"
+                stroke="#ebd8bd"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <circle cx="20.5" cy="1.5" r="2.7" fill="#ebd8bd" stroke="#533240" stroke-width="1.4" />
+              <circle cx="99.5" cy="1.5" r="2.7" fill="#ebd8bd" stroke="#533240" stroke-width="1.4" />
+            </svg>
+
+            <div class="trash-placard-board relative z-1 flex min-h-10 w-full items-center justify-center px-2.5 py-1 text-center rounded-[10px] border-[2.5px] transition-[border-color,box-shadow] duration-150">
+              <span class="trash-placard-eyelet is-left pointer-events-none absolute top-0.75 size-1.5 rounded-full bg-[#f7e2ea] border-[#533240] -translate-x-1/2 border-[1.5px]" aria-hidden="true" />
+              <span class="trash-placard-eyelet is-right pointer-events-none absolute top-0.75 size-1.5 rounded-full bg-[#f7e2ea] border-[#533240] -translate-x-1/2 border-[1.5px]" aria-hidden="true" />
+
+              <span class="trash-placard-text block w-full truncate pt-0.5 text-[13.5px] tracking-[0.02em]" :class="objectName.trim() ? 'font-extrabold text-[#1c1824]' : 'font-semibold text-[#8c8496]'">
+                {{ displayObjectName }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <span class="trash-mascot-shadow mt-1 h-3 w-36 rounded-full" aria-hidden="true" />
+
+        <!-- IP 下方独立编辑台（右上角「编辑对象」触发，输入时实时同步至挂脖牌） -->
+        <div class="trash-editor-slot mt-2.5 flex min-h-10 items-center justify-center">
+          <div v-if="isEditingTarget" class="trash-editor-bar flex h-9.5 w-[min(290px,82vw)] items-center gap-2 pl-3.5 pr-1.5 rounded-full border transition-[border-color,box-shadow] duration-150">
+            <Pencil :size="13" class="trash-editor-icon shrink-0 text-accent-ink" aria-hidden="true" />
+            <input
+              ref="targetInputRef"
+              v-model="objectName"
+              type="text"
+              maxlength="14"
+              class="trash-editor-input min-w-0 flex-1 border-0 bg-transparent text-[13px] font-medium text-ink outline-none select-text placeholder:text-ink-muted/75"
+              placeholder="输入挂牌对象，实时同步…"
+              aria-label="编辑宣泄对象名称"
+              @blur="finishEditTarget"
+              @keydown.enter.prevent="finishEditTarget"
+              @keydown.esc.prevent="finishEditTarget"
+            >
+            <button
+              type="button"
+              class="trash-editor-confirm inline-flex h-6.5 shrink-0 cursor-pointer items-center rounded-full bg-accent px-3 text-[11.5px] font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+              @mousedown.prevent
+              @click="finishEditTarget"
+            >
+              确定
+            </button>
+          </div>
+          <p v-else class="trash-edit-hint m-0 text-[11.5px] text-ink-muted/85">
+            {{ trashContent.hint ?? '按键盘 A S D F / J K L ; 练习指法开砸 · 右上角按钮可编辑对象' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- 单层高性能 Canvas 特效画布：零 DOM 膨胀，双手同时狂按 8 键依然丝滑不卡顿 -->
+      <canvas ref="fxCanvasRef" class="trash-fx-canvas pointer-events-none absolute inset-0 z-30 block size-full" aria-hidden="true" />
+    </section>
+
+    <!-- 底部：8 键标准指法情绪 PNG 道具台（左手 A S D F · 右手 J K L ;，键帽标签居中置于卡片下方） -->
+    <div class="trash-dock flex flex-wrap justify-center pb-1 select-none @max-[760px]/blog-content:flex-col items-start gap-3.5 @max-[760px]/blog-content:items-center @max-[760px]/blog-content:gap-2.5" role="group" aria-label="选择并投掷情绪道具（支持键盘 A S D F J K L ;）">
+      <div class="trash-dock-hand items-start flex gap-2 @max-[760px]/blog-content:w-full @max-[760px]/blog-content:max-w-95 @max-[760px]/blog-content:grid-cols-4 @max-[760px]/blog-content:grid @max-[760px]/blog-content:gap-2" aria-label="左手基准键位 A S D F">
+        <div
+          v-for="weapon in leftHandWeapons"
+          :key="weapon.id"
+          :ref="(el) => setWeaponSlotRef(weapon.id, el)"
+          class="trash-weapon-slot flex flex-col items-center gap-1.5 w-21 @max-[760px]/blog-content:w-full"
+        >
+          <button
+            type="button"
+            class="trash-weapon-btn relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl border px-2.5 py-2.5 transition-[border-color,background-color,transform] duration-150 @max-[760px]/blog-content:px-1.5 @max-[760px]/blog-content:py-2"
+            :title="`投掷 ${weapon.name}（快捷键 ${weapon.keyLabel}）`"
+            @mousedown.prevent
+            @click="throwWeapon(weapon.id)"
+          >
+            <img
+              :src="weapon.image"
+              :alt="weapon.name"
+              class="trash-weapon-img object-contain transition-transform duration-150 size-10.5 @max-[760px]/blog-content:size-9"
+              draggable="false"
+            >
+            <span class="trash-weapon-name text-[11.5px] font-semibold transition-colors duration-150">{{ weapon.name }}</span>
+          </button>
+          <kbd
+            class="trash-weapon-key relative inline-grid h-5 min-w-6.5 place-items-center rounded-md border border-dashed px-1.5 font-mono text-[11px] font-medium leading-none transition-[border-color,background-color,color,transform] duration-150"
+            :class="{ 'is-home': weapon.isHomeBump }"
+            aria-hidden="true"
+          >
+            {{ weapon.keyLabel }}
+          </kbd>
+        </div>
+      </div>
+
+      <span class="trash-dock-split mt-5.5 h-8 w-px rounded-full bg-border/80 @max-[760px]/blog-content:hidden" aria-hidden="true" />
+
+      <div class="trash-dock-hand items-start flex gap-2 @max-[760px]/blog-content:w-full @max-[760px]/blog-content:max-w-95 @max-[760px]/blog-content:grid-cols-4 @max-[760px]/blog-content:grid @max-[760px]/blog-content:gap-2" aria-label="右手基准键位 J K L ;">
+        <div
+          v-for="weapon in rightHandWeapons"
+          :key="weapon.id"
+          :ref="(el) => setWeaponSlotRef(weapon.id, el)"
+          class="trash-weapon-slot flex flex-col items-center gap-1.5 w-21 @max-[760px]/blog-content:w-full"
+        >
+          <button
+            type="button"
+            class="trash-weapon-btn relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl border px-2.5 py-2.5 transition-[border-color,background-color,transform] duration-150 @max-[760px]/blog-content:px-1.5 @max-[760px]/blog-content:py-2"
+            :title="`投掷 ${weapon.name}（快捷键 ${weapon.keyLabel}）`"
+            @mousedown.prevent
+            @click="throwWeapon(weapon.id)"
+          >
+            <img
+              :src="weapon.image"
+              :alt="weapon.name"
+              class="trash-weapon-img object-contain transition-transform duration-150 size-10.5 @max-[760px]/blog-content:size-9"
+              draggable="false"
+            >
+            <span class="trash-weapon-name text-[11.5px] font-semibold transition-colors duration-150">{{ weapon.name }}</span>
+          </button>
+          <kbd
+            class="trash-weapon-key relative inline-grid h-5 min-w-6.5 place-items-center rounded-md border border-dashed px-1.5 font-mono text-[11px] font-medium leading-none transition-[border-color,background-color,color,transform] duration-150"
+            :class="{ 'is-home': weapon.isHomeBump }"
+            aria-hidden="true"
+          >
+            {{ weapon.keyLabel }}
+          </kbd>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
 import { Check, Pencil } from 'lucide-vue-next'
-import '~/assets/css/blog-trash.css'
+
+import { siteConfig, trashContent } from '~/utils/content'
 
 useSeoMeta({
-  title: '赛博情绪垃圾桶 · kertoriy 的研发空间',
-  description: '使用标准指法键盘 ASDF JKL; 快速投掷 8 种情绪道具，畅快连击释放压力。'
+  title: `赛博情绪垃圾桶 · ${siteConfig.name}`,
+  description: siteConfig.pageSeoDescriptions?.trash ?? '使用标准指法键盘 ASDF JKL; 快速投掷 8 种情绪道具，畅快连击释放压力。'
 })
 
 interface WeaponItem {
@@ -73,9 +307,13 @@ interface CanvasPopup {
 }
 
 const baseURL = useRuntimeConfig().app.baseURL
-const mascotSrc = `${baseURL}trash/ip-mascot.png?v=q-derpy-piggy`
+function resolveTrashAsset(path: string) {
+  return /^https?:\/\//i.test(path) ? path : `${baseURL}${path.replace(/^\//, '')}`
+}
 
-const pleaLines = [
+const mascotSrc = resolveTrashAsset(trashContent.mascot || 'trash/ip-mascot.png?v=q-derpy-piggy')
+
+const defaultPleaLines = [
   '错了别打了!',
   '再也不敢了!',
   '疼疼疼!',
@@ -84,8 +322,9 @@ const pleaLines = [
   '呜呜呜好痛!',
   '大哥饶命!'
 ]
+const pleaLines = trashContent.pleaLines?.filter(line => typeof line === 'string' && line.trim()) || defaultPleaLines
 
-const weapons: WeaponItem[] = [
+const defaultWeapons: WeaponItem[] = [
   {
     id: 'brick',
     name: '板砖',
@@ -185,6 +424,15 @@ const weapons: WeaponItem[] = [
     spin: 420
   }
 ]
+
+const weapons = defaultWeapons.map((weapon) => {
+  const content = trashContent.weapons?.[weapon.id]
+  return {
+    ...weapon,
+    name: content?.name || weapon.name,
+    image: content?.image ? resolveTrashAsset(content.image) : weapon.image
+  }
+})
 
 const leftHandWeapons = weapons.filter(item => item.hand === 'left')
 const rightHandWeapons = weapons.filter(item => item.hand === 'right')
@@ -745,235 +993,320 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<template>
-  <div class="trash-page">
-    <!-- 工具栏对齐正文边缘，放在舞台外以免按钮的焦点轮廓被裁切。 -->
-    <div class="trash-toolbar">
-      <!-- 左上角：常驻 COMBO 连击计数 -->
-      <div
-        ref="comboBadgeRef"
-        class="trash-combo-badge"
-        :class="{ 'is-active': combo > 0 }"
-        aria-live="polite"
-      >
-        <span class="trash-combo-label">COMBO</span>
-        <strong class="trash-combo-value">×{{ combo }}</strong>
-      </div>
+<style>
+/* 赛博情绪垃圾桶专属样式：高性能单层 Canvas 特效 + Q 版呆傻小猪绕脖牌 + 8 键指法道具台 */
 
-      <button
-        type="button"
-        class="trash-edit-btn"
-        :class="{ 'is-active': isEditingTarget }"
-        :title="isEditingTarget ? '完成编辑挂牌对象' : '编辑挂牌对象名称'"
-        :aria-label="isEditingTarget ? '完成编辑挂牌对象' : '编辑挂牌对象名称'"
-        @mousedown.prevent
-        @click="toggleEditTarget"
-      >
-        <Check v-if="isEditingTarget" :size="13.5" aria-hidden="true" />
-        <Pencil v-else :size="13" aria-hidden="true" />
-        <span>{{ isEditingTarget ? '完成' : '编辑对象' }}</span>
-      </button>
-    </div>
+.trash-page {
+  min-height: calc(100dvh - 102px);
+}
 
-    <!-- 中间互动舞台 -->
-    <section
-      ref="stageRef"
-      class="trash-stage"
-      aria-label="赛博情绪宣泄舞台"
-    >
-      <div class="trash-stage-bg" aria-hidden="true">
-        <span class="trash-stage-aura" />
-        <span class="trash-stage-dots" />
-        <span class="trash-stage-watermark">VENT</span>
-      </div>
+/* 中间互动舞台 */
 
-      <!-- 中央 IP 形象 + 挂在脖子中间的囚犯牌（仅展示受击，不可直接点击） -->
-      <div class="trash-mascot-zone">
-        <div
-          ref="mascotRef"
-          class="trash-mascot-actor"
-        >
-          <img
-            :src="mascotSrc"
-            alt="赛博情绪受气包小猪 IP 形象"
-            class="trash-mascot-img"
-            draggable="false"
-            @load="scheduleLayoutSync"
-          >
+.trash-stage {
+  contain: layout style;
+}
 
-          <!-- 紧贴 Q 版呆傻小猪脖颈的绕脖挂绳（落在圆润颈窝处，随身体形变而不脱离） -->
-          <svg class="trash-neck-collar" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-            <path
-              d="M26.0 59.2 Q50 68.4 74.0 59.2"
-              stroke="#533240"
-              stroke-opacity="0.14"
-              stroke-width="1.9"
-              stroke-linecap="round"
-            />
-            <path
-              d="M25.6 58.2 Q50 67.6 74.4 58.2"
-              stroke="#533240"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-            <path
-              d="M26.2 58.5 Q50 67.6 73.8 58.5"
-              stroke="#ebd8bd"
-              stroke-width="0.78"
-              stroke-linecap="round"
-            />
-          </svg>
+.trash-stage-aura {
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ui-accent) 16%, transparent) 0%,
+      color-mix(in srgb, var(--ui-accent) 5%, transparent) 46%,
+      transparent 72%
+    );
+}
 
-          <!-- 囚犯同款挂脖牌（双垂绳从绕脖绳垂落至牌孔，受击时绕颈部中心稳稳钟摆晃动） -->
-          <div
-            ref="placardRef"
-            class="trash-placard"
-            :class="{ 'is-editing': isEditingTarget }"
-          >
-            <svg class="trash-placard-rope" viewBox="0 0 120 26" fill="none" aria-hidden="true">
-              <path
-                d="M20.5 1.1 Q21.2 13 22 25.2"
-                stroke="#533240"
-                stroke-width="4.2"
-                stroke-linecap="round"
-              />
-              <path
-                d="M20.5 1.1 Q21.2 13 22 25.2"
-                stroke="#ebd8bd"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-              <path
-                d="M99.5 1.1 Q98.8 13 98 25.2"
-                stroke="#533240"
-                stroke-width="4.2"
-                stroke-linecap="round"
-              />
-              <path
-                d="M99.5 1.1 Q98.8 13 98 25.2"
-                stroke="#ebd8bd"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-              <circle cx="20.5" cy="1.5" r="2.7" fill="#ebd8bd" stroke="#533240" stroke-width="1.4" />
-              <circle cx="99.5" cy="1.5" r="2.7" fill="#ebd8bd" stroke="#533240" stroke-width="1.4" />
-            </svg>
+.trash-stage-dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--ui-ink) 9%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 30%, transparent 100%);
+}
 
-            <div class="trash-placard-board">
-              <span class="trash-placard-eyelet is-left" aria-hidden="true" />
-              <span class="trash-placard-eyelet is-right" aria-hidden="true" />
+.trash-stage-watermark {
+  color: color-mix(in srgb, var(--ui-ink) 3.2%, transparent);
+}
 
-              <span class="trash-placard-text" :class="{ 'is-placeholder': !objectName.trim() }">
-                {{ displayObjectName }}
-              </span>
-            </div>
-          </div>
-        </div>
+/* 左上角常驻 COMBO 与右上角轻量化工具 */
 
-        <span class="trash-mascot-shadow" aria-hidden="true" />
+.trash-combo-badge {
+  background-color: var(--ui-bar-bg);
+  will-change: transform;
+}
 
-        <!-- IP 下方独立编辑台（右上角「编辑对象」触发，输入时实时同步至挂脖牌） -->
-        <div class="trash-editor-slot">
-          <div v-if="isEditingTarget" class="trash-editor-bar">
-            <Pencil :size="13" class="trash-editor-icon" aria-hidden="true" />
-            <input
-              ref="targetInputRef"
-              v-model="objectName"
-              type="text"
-              maxlength="14"
-              class="trash-editor-input"
-              placeholder="输入挂牌对象，实时同步…"
-              aria-label="编辑宣泄对象名称"
-              @blur="finishEditTarget"
-              @keydown.enter.prevent="finishEditTarget"
-              @keydown.esc.prevent="finishEditTarget"
-            >
-            <button
-              type="button"
-              class="trash-editor-confirm"
-              @mousedown.prevent
-              @click="finishEditTarget"
-            >
-              确定
-            </button>
-          </div>
-          <p v-else class="trash-edit-hint">
-            按键盘 A S D F / J K L ; 练习指法开砸 · 右上角按钮可编辑对象
-          </p>
-        </div>
-      </div>
+.trash-combo-badge.is-active {
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border));
+  background-color: var(--ui-accent-soft);
+}
 
-      <!-- 单层高性能 Canvas 特效画布：零 DOM 膨胀，双手同时狂按 8 键依然丝滑不卡顿 -->
-      <canvas ref="fxCanvasRef" class="trash-fx-canvas" aria-hidden="true" />
-    </section>
+.trash-combo-badge.is-bump {
+  animation: trash-combo-bump 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-    <!-- 底部：8 键标准指法情绪 PNG 道具台（左手 A S D F · 右手 J K L ;，键帽标签居中置于卡片下方） -->
-    <div class="trash-dock" role="group" aria-label="选择并投掷情绪道具（支持键盘 A S D F J K L ;）">
-      <div class="trash-dock-hand" aria-label="左手基准键位 A S D F">
-        <div
-          v-for="weapon in leftHandWeapons"
-          :key="weapon.id"
-          :ref="(el) => setWeaponSlotRef(weapon.id, el)"
-          class="trash-weapon-slot"
-        >
-          <button
-            type="button"
-            class="trash-weapon-btn"
-            :title="`投掷 ${weapon.name}（快捷键 ${weapon.keyLabel}）`"
-            @mousedown.prevent
-            @click="throwWeapon(weapon.id)"
-          >
-            <img
-              :src="weapon.image"
-              :alt="weapon.name"
-              class="trash-weapon-img"
-              draggable="false"
-            >
-            <span class="trash-weapon-name">{{ weapon.name }}</span>
-          </button>
-          <kbd
-            class="trash-weapon-key"
-            :class="{ 'is-home': weapon.isHomeBump }"
-            aria-hidden="true"
-          >
-            {{ weapon.keyLabel }}
-          </kbd>
-        </div>
-      </div>
+@keyframes trash-combo-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 
-      <span class="trash-dock-split" aria-hidden="true" />
+.trash-edit-btn {
+  background-color: var(--ui-bar-bg);
+}
 
-      <div class="trash-dock-hand" aria-label="右手基准键位 J K L ;">
-        <div
-          v-for="weapon in rightHandWeapons"
-          :key="weapon.id"
-          :ref="(el) => setWeaponSlotRef(weapon.id, el)"
-          class="trash-weapon-slot"
-        >
-          <button
-            type="button"
-            class="trash-weapon-btn"
-            :title="`投掷 ${weapon.name}（快捷键 ${weapon.keyLabel}）`"
-            @mousedown.prevent
-            @click="throwWeapon(weapon.id)"
-          >
-            <img
-              :src="weapon.image"
-              :alt="weapon.name"
-              class="trash-weapon-img"
-              draggable="false"
-            >
-            <span class="trash-weapon-name">{{ weapon.name }}</span>
-          </button>
-          <kbd
-            class="trash-weapon-key"
-            :class="{ 'is-home': weapon.isHomeBump }"
-            aria-hidden="true"
-          >
-            {{ weapon.keyLabel }}
-          </kbd>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
+.trash-edit-btn.is-active {
+  border-color: color-mix(in srgb, var(--ui-accent) 52%, var(--ui-border));
+  background-color: var(--ui-accent-soft);
+}
+
+/* 中央 IP 形象区 */
+
+.trash-mascot-actor {
+  will-change: transform;
+}
+
+.trash-mascot-actor.is-hit-left {
+  animation: trash-squish-left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trash-mascot-actor.is-hit-right {
+  animation: trash-squish-right 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trash-mascot-actor.is-hit-heavy {
+  animation: trash-squish-heavy 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes trash-squish-left {
+  0% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+  30% {
+    transform: scale(1.16, 0.85) rotate(-7deg) translateX(-9px);
+  }
+  68% {
+    transform: scale(0.96, 1.04) rotate(2.5deg) translateX(2px);
+  }
+  100% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes trash-squish-right {
+  0% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+  30% {
+    transform: scale(1.16, 0.85) rotate(7deg) translateX(9px);
+  }
+  68% {
+    transform: scale(0.96, 1.04) rotate(-2.5deg) translateX(-2px);
+  }
+  100% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes trash-squish-heavy {
+  0% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(1.22, 0.78) translateY(9px);
+  }
+  65% {
+    transform: scale(0.94, 1.07) translateY(-5px);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+/* 绕脖挂绳（与角色脖颈同坐标系，1:1 贴合脖颈弧度） */
+
+/* 囚犯挂脖牌：双垂绳从绕脖绳垂下 + 2D 扁平风胸前挂牌（受击钟摆摇晃，保持绝对居中不偏移） */
+
+.trash-placard {
+  transform-origin: 50% 0%;
+  will-change: transform;
+}
+
+.trash-placard.is-swing-left {
+  animation: trash-placard-swing-left 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trash-placard.is-swing-right {
+  animation: trash-placard-swing-right 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trash-placard.is-swing-heavy {
+  animation: trash-placard-swing-heavy 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes trash-placard-swing-left {
+  0% {
+    transform: rotate(0deg);
+  }
+  24% {
+    transform: rotate(-7deg);
+  }
+  56% {
+    transform: rotate(4deg);
+  }
+  80% {
+    transform: rotate(-1.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes trash-placard-swing-right {
+  0% {
+    transform: rotate(0deg);
+  }
+  24% {
+    transform: rotate(7deg);
+  }
+  56% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(1.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes trash-placard-swing-heavy {
+  0% {
+    transform: rotate(0deg);
+  }
+  22% {
+    transform: rotate(9deg);
+  }
+  52% {
+    transform: rotate(-6deg);
+  }
+  78% {
+    transform: rotate(2.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.trash-placard-rope {
+  aspect-ratio: 120 / 26;
+  height: auto;
+}
+
+.trash-placard-board {
+  margin-top: -6.5%;
+  border-color: #533240;
+  background-color: #fffdf9;
+  color: #2c1e24;
+  box-shadow: 0 3px 0 rgb(83 50 64 / 0.14);
+}
+
+.trash-placard.is-editing .trash-placard-board {
+  border-color: var(--ui-accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ui-accent) 22%, transparent);
+}
+
+.trash-placard-eyelet.is-left {
+  left: 18.33%;
+}
+
+.trash-placard-eyelet.is-right {
+  left: 81.67%;
+}
+
+.trash-mascot-shadow {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--ui-ink) 14%, transparent) 0%, transparent 72%);
+}
+
+/* IP 下方独立编辑台插槽（固定最小高度，开关编辑不引起角色上下跳动） */
+
+.trash-editor-bar {
+  border-color: var(--ui-border-strong);
+  background-color: var(--ui-canvas);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ui-ink) 5%, transparent);
+}
+
+.trash-editor-bar:focus-within {
+  border-color: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 14%, transparent),
+      0 4px 14px color-mix(in srgb, var(--ui-accent) 12%, transparent);
+}
+
+/* 单层高性能 Canvas 特效叠加层 */
+
+/* 底部 8 键标准指法情绪 PNG 道具台（ASDF · JKL;，键帽标签居中置于每个卡片下方） */
+
+.trash-weapon-btn {
+  border-color: transparent;
+  background-color: var(--ui-bar-bg);
+}
+
+@media (hover: hover) {
+  .trash-weapon-btn:hover {
+    translate: 0 -0.125rem;
+  }
+}
+
+@media (hover: hover) {
+  .trash-weapon-btn:hover {
+    border-color: var(--ui-border-strong);
+  }
+}
+
+.trash-weapon-slot.is-pressed .trash-weapon-btn {
+  transform: translateY(1px) scale(0.975);
+  border-color: color-mix(in srgb, var(--ui-accent) 28%, var(--ui-border));
+  background-color: color-mix(in srgb, var(--ui-accent) 6%, var(--ui-bar-bg));
+}
+
+.trash-weapon-btn:hover .trash-weapon-img {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.trash-weapon-name {
+  color: var(--ui-ink-secondary);
+}
+
+.trash-weapon-slot.is-pressed .trash-weapon-name {
+  color: color-mix(in srgb, var(--ui-accent-ink) 74%, var(--ui-ink-secondary));
+}
+
+.trash-weapon-key {
+  background-color: transparent;
+  border-color: color-mix(in srgb, var(--ui-ink) 18%, transparent);
+  color: color-mix(in srgb, var(--ui-ink-muted) 85%, transparent);
+}
+
+.trash-weapon-key.is-home::after {
+  content: "";
+  position: absolute;
+  bottom: 0.125rem;
+  left: 50%;
+  height: 1.5px;
+  width: 0.4375rem;
+  translate: -50% 0;
+  border-radius: 9999px;
+  background-color: currentcolor;
+  opacity: 45%;
+}
+
+.trash-weapon-slot.is-pressed .trash-weapon-key {
+  transform: translateY(1px);
+  border-color: color-mix(in srgb, var(--ui-accent) 45%, transparent);
+  background-color: color-mix(in srgb, var(--ui-accent) 7%, transparent);
+  color: var(--ui-accent-ink);
+}
+</style>

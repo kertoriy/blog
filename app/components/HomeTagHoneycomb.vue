@@ -1,3 +1,75 @@
+<template>
+  <section id="tag-honeycomb" class="blog-honeycomb-section relative flex w-full flex-col justify-between overflow-hidden px-5 py-4 pb-6" aria-labelledby="blog-honeycomb-title">
+    <div class="blog-honeycomb-bar relative z-20 flex w-full flex-wrap items-center justify-between gap-3 py-2 pointer-events-none">
+      <h2 id="blog-honeycomb-title" class="blog-pill-label m-0 inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-secondary rounded-full">
+        <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+        标签蜂巢
+      </h2>
+      <NuxtLink to="/library" class="blog-text-link inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] text-ink-secondary hover:text-ink font-medium transition-[background-color,color] duration-200">
+        全部标签
+        <ArrowRight :size="14" aria-hidden="true" />
+      </NuxtLink>
+    </div>
+
+    <!-- 全域满铺蜂巢矩阵：四周环境六边形由外向内渐隐浮现，中央 13 枚为真实可交互核心 -->
+    <div class="blog-honeycomb-stage z-10 flex items-center justify-center overflow-hidden absolute inset-0 @max-[600px]/blog-content:my-4 @max-[600px]/blog-content:relative @max-[600px]/blog-content:inset-auto">
+      <span class="blog-honeycomb-aura pointer-events-none absolute inset-0" aria-hidden="true" />
+
+      <div class="blog-honeycomb-hive relative z-10 flex flex-col items-center" role="list" aria-label="六边形蜂窝标签索引">
+        <div
+          v-for="(row, rowIdx) in honeycombRows"
+          :key="rowIdx"
+          class="blog-honeycomb-row flex items-center justify-center"
+        >
+          <template v-for="cell in row" :key="cell.id">
+            <!-- 外围渐隐环境六边形 -->
+            <div
+              v-if="cell.ambient"
+              class="blog-hex-cell is-ambient relative place-items-center select-none"
+              aria-hidden="true"
+            >
+              <svg class="blog-hex-svg absolute inset-0 w-full h-full overflow-visible pointer-events-none" viewBox="0 0 120 138">
+                <path :d="HEX_PATH" class="blog-hex-outer" />
+                <path
+                  :d="HEX_PATH"
+                  class="blog-hex-inner"
+                  transform="translate(60 69) scale(0.915) translate(-60 -69)"
+                />
+              </svg>
+            </div>
+
+            <!-- 中央核心可交互六边形标签 -->
+            <NuxtLink
+              v-else
+              :to="cell.to"
+              role="listitem"
+              class="blog-hex-cell relative place-items-center select-none"
+              :class="{ 'is-hub': cell.isHub }"
+            >
+              <svg class="blog-hex-svg absolute inset-0 w-full h-full overflow-visible pointer-events-none" viewBox="0 0 120 138" aria-hidden="true">
+                <path :d="HEX_PATH" class="blog-hex-outer" />
+                <path
+                  :d="HEX_PATH"
+                  class="blog-hex-inner"
+                  transform="translate(60 69) scale(0.915) translate(-60 -69)"
+                />
+              </svg>
+
+              <span class="blog-hex-body relative z-2 flex flex-col items-center justify-center gap-1 text-center">
+                <span class="blog-hex-icon inline-grid place-items-center rounded-full" aria-hidden="true">
+                  <component :is="cell.icon" :size="13.5" :stroke-width="1.8" />
+                </span>
+                <span class="blog-hex-name font-semibold max-w-full whitespace-nowrap overflow-hidden">{{ cell.label }}</span>
+                <span class="blog-hex-meta inline-flex items-center justify-center rounded-full text-[10px] font-medium tabular-nums">{{ cell.meta }}</span>
+              </span>
+            </NuxtLink>
+          </template>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
 <script setup lang="ts">
 import type { Component } from 'vue'
 import {
@@ -16,7 +88,6 @@ import {
   Workflow
 } from 'lucide-vue-next'
 import { articles, siteArticleStats } from '~/utils/articles'
-import '~/assets/css/home-honeycomb.css'
 
 interface HexCell {
   id: string
@@ -128,74 +199,234 @@ const honeycombRows = computed<HexCell[][]>(() => {
 })
 </script>
 
-<template>
-  <section id="tag-honeycomb" class="blog-honeycomb-section" aria-labelledby="blog-honeycomb-title">
-    <div class="blog-honeycomb-bar">
-      <h2 id="blog-honeycomb-title" class="blog-pill-label">
-        <i aria-hidden="true" />
-        标签蜂巢
-      </h2>
-      <NuxtLink to="/library" class="blog-text-link">
-        全部标签
-        <ArrowRight :size="14" aria-hidden="true" />
-      </NuxtLink>
-    </div>
+<style>
+/* 首页 Section 4：全域满铺渐隐六边形蜂巢标签独立全屏区 */
 
-    <!-- 全域满铺蜂巢矩阵：四周环境六边形由外向内渐隐浮现，中央 13 枚为真实可交互核心 -->
-    <div class="blog-honeycomb-stage">
-      <span class="blog-honeycomb-aura" aria-hidden="true" />
+.blog-honeycomb-section {
+  min-height: var(--home-screen-h, calc(100dvh - 58px));
+}
 
-      <div class="blog-honeycomb-hive" role="list" aria-label="六边形蜂窝标签索引">
-        <div
-          v-for="(row, rowIdx) in honeycombRows"
-          :key="rowIdx"
-          class="blog-honeycomb-row"
-        >
-          <template v-for="cell in row" :key="cell.id">
-            <!-- 外围渐隐环境六边形 -->
-            <div
-              v-if="cell.ambient"
-              class="blog-hex-cell is-ambient"
-              aria-hidden="true"
-            >
-              <svg class="blog-hex-svg" viewBox="0 0 120 138">
-                <path :d="HEX_PATH" class="blog-hex-outer" />
-                <path
-                  :d="HEX_PATH"
-                  class="blog-hex-inner"
-                  transform="translate(60 69) scale(0.915) translate(-60 -69)"
-                />
-              </svg>
-            </div>
+.blog-honeycomb-bar > * {
+  pointer-events: auto;
+}
 
-            <!-- 中央核心可交互六边形标签 -->
-            <NuxtLink
-              v-else
-              :to="cell.to"
-              role="listitem"
-              class="blog-hex-cell"
-              :class="{ 'is-hub': cell.isHub }"
-            >
-              <svg class="blog-hex-svg" viewBox="0 0 120 138" aria-hidden="true">
-                <path :d="HEX_PATH" class="blog-hex-outer" />
-                <path
-                  :d="HEX_PATH"
-                  class="blog-hex-inner"
-                  transform="translate(60 69) scale(0.915) translate(-60 -69)"
-                />
-              </svg>
+/* 全屏满铺蜂巢主舞台：7 行无缝六边形阵列铺满整屏，从四边向中心渐隐浮现 */
 
-              <span class="blog-hex-body">
-                <span class="blog-hex-icon" aria-hidden="true">
-                  <component :is="cell.icon" :size="13.5" :stroke-width="1.8" />
-                </span>
-                <span class="blog-hex-name">{{ cell.label }}</span>
-                <span class="blog-hex-meta">{{ cell.meta }}</span>
-              </span>
-            </NuxtLink>
-          </template>
-        </div>
-      </div>
-    </div>
-  </section>
-</template>
+.blog-honeycomb-stage {
+  --hex-w: 112px;
+  --hex-h: 128px;
+  --hex-gap: 8px;
+  -webkit-mask-image: radial-gradient(
+      ellipse 64% 62% at 50% 50%,
+      #000 44%,
+      rgb(0 0 0 / 0.68) 66%,
+      rgb(0 0 0 / 0.28) 84%,
+      rgb(0 0 0 / 0.06) 94%,
+      transparent 100%
+    );
+  mask-image: radial-gradient(
+      ellipse 64% 62% at 50% 50%,
+      #000 44%,
+      rgb(0 0 0 / 0.68) 66%,
+      rgb(0 0 0 / 0.28) 84%,
+      rgb(0 0 0 / 0.06) 94%,
+      transparent 100%
+    );
+}
+
+.blog-honeycomb-aura {
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--ui-accent) 10%, transparent) 0%, transparent 56%);
+}
+
+/* 12 - 13 - 12 - 13 - 12 - 13 - 12 交错嵌套行 */
+
+.blog-honeycomb-row {
+  gap: var(--hex-gap);
+}
+
+.blog-honeycomb-row + .blog-honeycomb-row {
+  margin-top: calc(var(--hex-h) * -0.25 + var(--hex-gap) * 0.85);
+}
+
+/* 单个圆角六边形节点 */
+
+.blog-hex-cell {
+  display: inline-grid;
+  width: var(--hex-w);
+  height: var(--hex-h);
+  flex: none;
+  text-decoration: none;
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), z-index 0ms;
+}
+
+/* 外围环境六边形：与核心完全同构无缝咬合，清晰勾勒外圈蜂窝层次 */
+
+.blog-hex-cell.is-ambient {
+  cursor: default;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.92;
+}
+
+.blog-hex-cell.is-ambient .blog-hex-outer {
+  fill: var(--ui-hover-ring-fill);
+  stroke: var(--ui-hover-ring-edge);
+}
+
+.blog-hex-cell.is-ambient .blog-hex-inner {
+  fill: color-mix(in srgb, var(--ui-surface-subtle) 65%, var(--ui-canvas));
+  stroke: var(--ui-border);
+}
+
+.blog-hex-cell:not(.is-ambient):hover,
+  .blog-hex-cell:not(.is-ambient):focus-visible {
+  z-index: 12;
+  transform: translateY(-4px) scale(1.045);
+  outline: none;
+}
+
+/* 外层 #F9F9F9 轻柔垫层六边形 */
+
+.blog-hex-outer {
+  fill: var(--ui-hover-ring-fill);
+  stroke: var(--ui-hover-ring-edge);
+  stroke-width: 1.25;
+  transition: fill 220ms ease, stroke 220ms ease;
+}
+
+/* 内层主卡面六边形 */
+
+.blog-hex-inner {
+  fill: var(--ui-canvas);
+  stroke: var(--ui-border);
+  stroke-width: 1.25;
+  transition: fill 220ms ease, stroke 220ms ease, filter 220ms ease;
+}
+
+.blog-hex-cell:not(.is-ambient):hover .blog-hex-outer,
+  .blog-hex-cell:not(.is-ambient):focus-visible .blog-hex-outer {
+  fill: var(--ui-accent-soft);
+  stroke: color-mix(in srgb, var(--ui-accent) 26%, transparent);
+}
+
+.blog-hex-cell:not(.is-ambient):hover .blog-hex-inner,
+  .blog-hex-cell:not(.is-ambient):focus-visible .blog-hex-inner {
+  stroke: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-border));
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--ui-accent) 16%, transparent));
+}
+
+/* 中心主控六边形（品牌紫韵核心） */
+
+.blog-hex-cell.is-hub .blog-hex-outer {
+  fill: var(--ui-accent-soft);
+  stroke: color-mix(in srgb, var(--ui-accent) 28%, transparent);
+}
+
+.blog-hex-cell.is-hub .blog-hex-inner {
+  fill: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-canvas));
+  stroke: color-mix(in srgb, var(--ui-accent) 52%, var(--ui-border));
+}
+
+.blog-hex-cell.is-hub:hover .blog-hex-inner,
+  .blog-hex-cell.is-hub:focus-visible .blog-hex-inner {
+  fill: color-mix(in srgb, var(--ui-accent) 18%, var(--ui-canvas));
+  stroke: var(--ui-accent);
+}
+
+/* 六边形内部排版 */
+
+.blog-hex-body {
+  width: 82%;
+  padding: 0 4px;
+}
+
+.blog-hex-icon {
+  width: 26px;
+  height: 26px;
+  background: var(--ui-bar-bg);
+  color: var(--ui-ink-muted);
+  transition: background-color 200ms ease, color 200ms ease, transform 200ms ease;
+}
+
+.blog-hex-cell:not(.is-ambient):hover .blog-hex-icon,
+  .blog-hex-cell:not(.is-ambient):focus-visible .blog-hex-icon,
+  .blog-hex-cell.is-hub .blog-hex-icon {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-ink);
+}
+
+.blog-hex-name {
+  font-size: 12.5px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ui-ink);
+  text-overflow: ellipsis;
+  transition: color 180ms ease;
+}
+
+.blog-hex-cell:not(.is-ambient):hover .blog-hex-name,
+  .blog-hex-cell:not(.is-ambient):focus-visible .blog-hex-name,
+  .blog-hex-cell.is-hub .blog-hex-name {
+  color: var(--ui-accent-ink);
+}
+
+.blog-hex-meta {
+  padding: 1px 6.5px;
+  background: var(--ui-bar-bg);
+  line-height: 1.45;
+  color: var(--ui-ink-muted);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.blog-hex-cell.is-hub .blog-hex-meta,
+  .blog-hex-cell:not(.is-ambient):hover .blog-hex-meta,
+  .blog-hex-cell:not(.is-ambient):focus-visible .blog-hex-meta {
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-canvas));
+  color: var(--ui-accent-ink);
+}
+
+@media (width < 52rem) {
+  .blog-honeycomb-bar {
+    top: 52px;
+  }
+  .blog-honeycomb-section {
+    min-height: auto;
+  }
+}
+
+@container blog-content (width < 820px) {
+  .blog-honeycomb-stage {
+    --hex-w: 96px;
+    --hex-h: 110px;
+    --hex-gap: 6px;
+  }
+  .blog-hex-name {
+    font-size: 11.5px;
+  }
+  .blog-hex-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@container blog-content (width < 600px) {
+  .blog-honeycomb-stage {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .blog-honeycomb-hive {
+    transform: none;
+  }
+  .blog-hex-cell.is-ambient {
+    display: none;
+  }
+  .blog-honeycomb-row {
+    flex-wrap: wrap;
+  }
+  .blog-honeycomb-row + .blog-honeycomb-row {
+    margin-top: 8px;
+  }
+}
+</style>

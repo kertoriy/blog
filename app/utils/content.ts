@@ -3,21 +3,23 @@
  *
  * 所有可维护数据都以文件形式存放在 `app/content/` 下，组件与页面只读取这里导出的结果：
  * - 文章正文：`app/content/articles/*.md`（由 `~/utils/articles` 解析）
- * - 站点配置：`app/content/site.md`
- * - 常用网站：`app/content/sites.md`
- * - 友链：`app/content/friends.md`
+ * - 站点配置：`app/content/config/site.md`
+ * - 常用网站：`app/content/config/sites.md`
+ * - 友链：`app/content/config/friends.md`
  * - 碎碎念：`app/content/notes/*.md`（一条记录一个文件，文件名格式见下方注释）
- * - 关于页面：`app/content/about.md`
- * - 作息计划与打卡单独通过服务端按月加载：`app/content/routine.md`
+ * - 关于页面：`app/content/config/about.md`
+ * - 情绪垃圾桶：`app/content/config/trash.md`
+ * - 作息计划与打卡单独通过服务端按月加载：`app/content/config/routine.md`
  *
  * 日常维护只需编辑上述数据文件，无需改动组件代码。
  */
 
 import { parse } from 'yaml'
-import aboutRaw from '~/content/about.md?raw'
-import friendsRaw from '~/content/friends.md?raw'
-import siteRaw from '~/content/site.md?raw'
-import sitesRaw from '~/content/sites.md?raw'
+import aboutRaw from '~/content/config/about.md?raw'
+import friendsRaw from '~/content/config/friends.md?raw'
+import siteRaw from '~/content/config/site.md?raw'
+import sitesRaw from '~/content/config/sites.md?raw'
+import trashRaw from '~/content/config/trash.md?raw'
 
 // 结构化页面依赖稳定的字段和关联 ID；从 Markdown 的 YAML 配置区读取，
 // 配置缺失或格式错误时直接提示文件名，避免静默丢失数据。
@@ -45,6 +47,17 @@ const aboutFile = parseContentDocument(aboutRaw, 'about.md')
 const friendsFile = parseContentDocument(friendsRaw, 'friends.md')
 const siteFile = parseContentDocument(siteRaw, 'site.md')
 const sitesFile = parseContentDocument(sitesRaw, 'sites.md')
+const trashFile = parseContentDocument(trashRaw, 'trash.md')
+
+export interface TrashContent {
+  mascot?: string
+  mascotAlt?: string
+  hint?: string
+  pleaLines?: string[]
+  weapons?: Record<string, { name?: string, image?: string }>
+}
+
+export const trashContent = trashFile as TrashContent
 
 /* -------------------------------------------------------------------------- */
 /* 站点基础配置                                                                */
@@ -55,6 +68,9 @@ export interface SiteConfig {
   /** 站点/系统全名，用于页面标题、面包屑与首页主标题 */
   name: string
   subtitle: string
+  homeDescription?: string
+  homeSeoDescription?: string
+  pageSeoDescriptions?: Partial<Record<'library' | 'archive' | 'notes' | 'routine' | 'sites' | 'friends' | 'trash', string>>
   siteUrl: string
   githubUrl?: string | null
   avatar: string

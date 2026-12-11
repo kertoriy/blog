@@ -7,11 +7,12 @@
     "article": "/library/{slug}",
     "notes": "/notes",
     "pages": {
-      "site.md": "/",
-      "sites.md": "/sites",
-      "friends.md": "/friends",
-      "about.md": "/about",
-      "routine.md": "/routine"
+      "config/site.md": "/",
+      "config/sites.md": "/sites",
+      "config/friends.md": "/friends",
+      "config/about.md": "/about",
+      "config/routine.md": "/routine",
+      "config/trash.md": "/trash"
     }
   }
 }

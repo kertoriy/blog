@@ -1,8 +1,187 @@
+<template>
+  <div class="blog-shell" :class="{ 'is-collapsed': sidebarCollapsed }">
+    <a href="#blog-main" class="blog-skip fixed z-50 rounded-[10px]">跳到正文</a>
+
+    <aside class="blog-rail min-w-0 min-h-0 h-full overflow-hidden">
+      <BlogSidebar
+        :theme="theme"
+        :collapsed="sidebarCollapsed"
+        @set-theme="setTheme"
+        @collapse="sidebarCollapsed = true"
+        @expand="sidebarCollapsed = false"
+      />
+    </aside>
+
+    <!-- 右侧 2×2 卡片网格：Header + 回到顶部按钮 / Content + 外置 1:1 自定义滚动条 -->
+    <div class="blog-workspace gap-1 min-w-0">
+      <header class="blog-topbar flex items-center justify-between gap-3 min-w-0">
+        <div class="blog-topbar-left flex items-center gap-2 min-w-0">
+          <button
+            ref="menuTrigger"
+            type="button"
+            class="blog-icon-btn blog-mobile-trigger place-items-center rounded-[9px] cursor-pointer"
+            aria-label="打开站点导航"
+            aria-controls="blog-drawer"
+            :aria-expanded="menuOpen"
+            @click="openMenu"
+          >
+            <PanelLeftOpen :size="17" :stroke-width="1.75" aria-hidden="true" />
+          </button>
+
+          <nav class="blog-breadcrumb flex items-center gap-1.75 min-w-0 text-[13px] whitespace-nowrap overflow-hidden" aria-label="当前位置">
+            <NuxtLink to="/" class="blog-breadcrumb-root">{{ siteConfig.name }}</NuxtLink>
+            <span class="blog-breadcrumb-sep select-none" aria-hidden="true">/</span>
+            <template v-if="breadcrumb.parent">
+              <NuxtLink :to="breadcrumb.parent.to" class="blog-breadcrumb-root">{{ breadcrumb.parent.label }}</NuxtLink>
+              <span class="blog-breadcrumb-sep select-none" aria-hidden="true">/</span>
+            </template>
+            <span class="blog-breadcrumb-current overflow-hidden">{{ breadcrumb.current }}</span>
+          </nav>
+        </div>
+
+        <div class="blog-topbar-right flex items-center gap-1.5">
+          <!-- 独立 FPS 实时帧率胶囊（配专属仪表盘图标） -->
+          <div
+            v-if="hasTelemetry && telemetry.fps.supported"
+            class="blog-telemetry-pill blog-telemetry-fps items-center gap-1.25 h-7.5 rounded-full text-[11.5px] tabular-nums whitespace-nowrap cursor-default"
+            :title="telemetry.fps.detail"
+            aria-label="页面实时帧率"
+          >
+            <Gauge
+              :size="13"
+              :stroke-width="1.8"
+              class="blog-fps-icon"
+              :class="{
+                'is-warn': (telemetry.fps.value ?? 60) < 50 && (telemetry.fps.value ?? 60) >= 30,
+                'is-low': (telemetry.fps.value ?? 60) < 30
+              }"
+              aria-hidden="true"
+            />
+            <strong class="blog-fps-num">{{ telemetry.fps.value ?? 60 }}</strong>
+            <span class="blog-fps-unit text-[10.5px] font-medium">FPS</span>
+          </div>
+
+          <!-- 独立内存数值胶囊 -->
+          <div
+            v-if="hasTelemetry && telemetry.memory.supported"
+            class="blog-telemetry-pill blog-telemetry-mem items-center gap-1.25 h-7.5 rounded-full text-[11.5px] tabular-nums whitespace-nowrap cursor-default"
+            :title="telemetry.memory.detail"
+            aria-label="页面内存占用"
+          >
+            <MemoryStick :size="12.5" :stroke-width="1.75" aria-hidden="true" />
+            <span>{{ telemetry.memory.label }}</span>
+          </div>
+
+          <form class="blog-header-search flex items-center gap-1.75 h-7.5 rounded-full" role="search" aria-label="站内搜索" @submit.prevent="submitHeaderSearch">
+            <Search :size="14" :stroke-width="1.75" class="blog-header-search-icon" aria-hidden="true" />
+            <input
+              v-model="headerQuery"
+              type="search"
+              placeholder="搜索文章、标签…"
+              aria-label="搜索文章或标签"
+            >
+            <button
+              v-if="headerQuery"
+              type="button"
+              class="blog-header-search-clear inline-grid place-items-center w-4.25 h-4.25 cursor-pointer"
+              aria-label="清空搜索"
+              @click="clearHeaderSearch"
+            >
+              <X :size="13" aria-hidden="true" />
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <!-- Header 右侧独立圆形「回到顶部」按钮卡片（带实时紫色阅读进度环） -->
+      <button
+        type="button"
+        class="blog-top-btn relative place-items-center w-11 h-11 p-0 rounded-full cursor-pointer overflow-hidden"
+        :class="{ 'is-scrolled': isScrolled }"
+        :title="isScrolled ? `回到顶部（已阅读 ${scrollPercent}%）` : '回到顶部'"
+        aria-label="回到顶部"
+        @click="scrollToTop"
+      >
+        <svg class="blog-top-ring absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="blog-top-ring-track" cx="22" cy="22" :r="RING_RADIUS" />
+          <circle
+            class="blog-top-ring-bar"
+            cx="22"
+            cy="22"
+            :r="RING_RADIUS"
+            :stroke-dasharray="RING_CIRCUMFERENCE"
+            :stroke-dashoffset="ringDashOffset"
+          />
+        </svg>
+        <ArrowUp :size="15.5" :stroke-width="1.9" class="blog-top-arrow relative z-1" aria-hidden="true" />
+      </button>
+
+      <!-- 独立 Content 卡片（隐藏原生滚动条，由右侧外置轨道 1:1 映射） -->
+      <div
+        ref="sheet"
+        class="blog-sheet min-w-0 min-h-0"
+        :class="{ 'is-dragging': isDragging }"
+        @scroll.passive="syncScrollbar"
+      >
+        <!-- 仅作用于内容区域正中央的转圈加载遮罩（零布局占位） -->
+        <div class="blog-sheet-spinner-anchor sticky z-40 overflow-visible pointer-events-none" aria-hidden="true">
+          <Transition name="loader-fade">
+            <div
+              v-if="contentLoading"
+              class="blog-sheet-spinner-overlay grid place-items-center w-full"
+              role="status"
+              aria-label="内容加载中"
+            >
+              <span class="app-loader-ring rounded-full" />
+            </div>
+          </Transition>
+        </div>
+
+        <main id="blog-main" ref="contentEl" tabindex="-1" class="blog-content w-full">
+          <slot />
+        </main>
+      </div>
+
+      <!-- 与 .blog-sheet 同网格格位的独立浮层宿主（覆盖整张内容卡片，不干扰正文排版与滚动高度） -->
+      <div id="blog-sheet-overlay" class="blog-sheet-overlay-host min-w-0 min-h-0 overflow-hidden pointer-events-none" />
+
+      <!-- Content 右侧独立 1:1 外置自定义滚动条卡片（支持滚轮与触控板滚动手势） -->
+      <div
+        class="blog-scroll-rail relative flex-col items-center gap-3 w-11 h-full min-h-0"
+        :class="{ 'is-inactive': !canScroll, 'is-active-scroll': isScrolled || isDragging }"
+        aria-hidden="true"
+        @wheel="onRailWheel"
+      >
+        <div ref="scrollTrack" class="blog-scroll-track relative min-h-0 w-full" @pointerdown="onTrackPointerDown">
+          <div class="blog-scroll-guide pointer-events-none">
+            <div class="blog-scroll-fill absolute rounded-full pointer-events-none" :style="fillStyle" />
+          </div>
+          <div
+            class="blog-scroll-thumb absolute z-2 grid place-items-center w-3 rounded-full"
+            :class="{ 'is-dragging': isDragging }"
+            :style="thumbStyle"
+            @pointerdown="onThumbPointerDown"
+            @pointermove="onThumbPointerMove"
+            @pointerup="onThumbPointerUp"
+            @pointercancel="onThumbPointerUp"
+          >
+            <span class="blog-scroll-grip w-1 h-1.75 pointer-events-none" aria-hidden="true" />
+          </div>
+        </div>
+        <span class="blog-scroll-percent text-[9.5px] tabular-nums select-none">{{ canScroll ? `${scrollPercent}%` : '—' }}</span>
+      </div>
+    </div>
+
+    <dialog id="blog-drawer" ref="drawer" class="blog-drawer" aria-label="站点侧栏" @click.self="closeMenu" @close="menuOpen = false">
+      <BlogSidebar :theme="theme" mobile @set-theme="setTheme" @navigate="closeMenu" @close="closeMenu" />
+    </dialog>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { ArrowUp, Gauge, MemoryStick, PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { articles } from '~/utils/articles'
 import { siteConfig } from '~/utils/content'
-import '~/assets/css/blog-shell.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -293,182 +472,568 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<template>
-  <div class="blog-shell" :class="{ 'is-collapsed': sidebarCollapsed }">
-    <a href="#blog-main" class="blog-skip">跳到正文</a>
+<style>
+/* 三独立圆角卡片布局：左侧菜单卡片 + 右上 Header 卡片 + 右下 Content 卡片，统一 22px 圆角与 4px 间距 */
 
-    <aside class="blog-rail">
-      <BlogSidebar
-        :theme="theme"
-        :collapsed="sidebarCollapsed"
-        @set-theme="setTheme"
-        @collapse="sidebarCollapsed = true"
-        @expand="sidebarCollapsed = false"
-      />
-    </aside>
+.blog-shell {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 4px;
+  height: 100dvh;
+  padding: 4px;
+  overflow: hidden;
+  color: var(--ui-ink);
+  background: var(--ui-chrome);
+  transition: grid-template-columns 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 240ms ease;
+}
 
-    <!-- 右侧 2×2 卡片网格：Header + 回到顶部按钮 / Content + 外置 1:1 自定义滚动条 -->
-    <div class="blog-workspace">
-      <header class="blog-topbar">
-        <div class="blog-topbar-left">
-          <button
-            ref="menuTrigger"
-            type="button"
-            class="blog-icon-btn blog-mobile-trigger"
-            aria-label="打开站点导航"
-            aria-controls="blog-drawer"
-            :aria-expanded="menuOpen"
-            @click="openMenu"
-          >
-            <PanelLeftOpen :size="17" :stroke-width="1.75" aria-hidden="true" />
-          </button>
+/* 收起为左侧极简图标竖栏，与右侧活动条视觉对称，仅隐藏次要文字信息 */
 
-          <nav class="blog-breadcrumb" aria-label="当前位置">
-            <NuxtLink to="/" class="blog-breadcrumb-root">{{ siteConfig.name }}</NuxtLink>
-            <span class="blog-breadcrumb-sep" aria-hidden="true">/</span>
-            <template v-if="breadcrumb.parent">
-              <NuxtLink :to="breadcrumb.parent.to" class="blog-breadcrumb-root">{{ breadcrumb.parent.label }}</NuxtLink>
-              <span class="blog-breadcrumb-sep" aria-hidden="true">/</span>
-            </template>
-            <span class="blog-breadcrumb-current">{{ breadcrumb.current }}</span>
-          </nav>
-        </div>
+.blog-shell.is-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
 
-        <div class="blog-topbar-right">
-          <!-- 独立 FPS 实时帧率胶囊（配专属仪表盘图标） -->
-          <div
-            v-if="hasTelemetry && telemetry.fps.supported"
-            class="blog-telemetry-pill blog-telemetry-fps"
-            :title="telemetry.fps.detail"
-            aria-label="页面实时帧率"
-          >
-            <Gauge
-              :size="13"
-              :stroke-width="1.8"
-              class="blog-fps-icon"
-              :class="{
-                'is-warn': (telemetry.fps.value ?? 60) < 50 && (telemetry.fps.value ?? 60) >= 30,
-                'is-low': (telemetry.fps.value ?? 60) < 30
-              }"
-              aria-hidden="true"
-            />
-            <strong class="blog-fps-num">{{ telemetry.fps.value ?? 60 }}</strong>
-            <span class="blog-fps-unit">FPS</span>
-          </div>
+/* 卡片 1：左侧独立菜单区块 */
 
-          <!-- 独立内存数值胶囊 -->
-          <div
-            v-if="hasTelemetry && telemetry.memory.supported"
-            class="blog-telemetry-pill blog-telemetry-mem"
-            :title="telemetry.memory.detail"
-            aria-label="页面内存占用"
-          >
-            <MemoryStick :size="12.5" :stroke-width="1.75" aria-hidden="true" />
-            <span>{{ telemetry.memory.label }}</span>
-          </div>
+.blog-rail {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--ui-canvas);
+  box-shadow: var(--ui-shadow-sheet);
+  transition: border-color 240ms ease, background-color 240ms ease;
+}
 
-          <form class="blog-header-search" role="search" aria-label="站内搜索" @submit.prevent="submitHeaderSearch">
-            <Search :size="14" :stroke-width="1.75" class="blog-header-search-icon" aria-hidden="true" />
-            <input
-              v-model="headerQuery"
-              type="search"
-              placeholder="搜索文章、标签…"
-              aria-label="搜索文章或标签"
-            >
-            <button
-              v-if="headerQuery"
-              type="button"
-              class="blog-header-search-clear"
-              aria-label="清空搜索"
-              @click="clearHeaderSearch"
-            >
-              <X :size="13" aria-hidden="true" />
-            </button>
-          </form>
-        </div>
-      </header>
+/* 精致轻薄单行侧栏品牌头（Logo 与菜单图标严格统一为 30×30px 垂直轴线对齐） */
 
-      <!-- Header 右侧独立圆形「回到顶部」按钮卡片（带实时紫色阅读进度环） -->
-      <button
-        type="button"
-        class="blog-top-btn"
-        :class="{ 'is-scrolled': isScrolled }"
-        :title="isScrolled ? `回到顶部（已阅读 ${scrollPercent}%）` : '回到顶部'"
-        aria-label="回到顶部"
-        @click="scrollToTop"
-      >
-        <svg class="blog-top-ring" viewBox="0 0 44 44" aria-hidden="true">
-          <circle class="blog-top-ring-track" cx="22" cy="22" :r="RING_RADIUS" />
-          <circle
-            class="blog-top-ring-bar"
-            cx="22"
-            cy="22"
-            :r="RING_RADIUS"
-            :stroke-dasharray="RING_CIRCUMFERENCE"
-            :stroke-dashoffset="ringDashOffset"
-          />
-        </svg>
-        <ArrowUp :size="15.5" :stroke-width="1.9" class="blog-top-arrow" aria-hidden="true" />
-      </button>
+.blog-icon-btn {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface-subtle);
+  color: var(--ui-ink-secondary);
+  flex: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
 
-      <!-- 独立 Content 卡片（隐藏原生滚动条，由右侧外置轨道 1:1 映射） -->
-      <div
-        ref="sheet"
-        class="blog-sheet"
-        :class="{ 'is-dragging': isDragging }"
-        @scroll.passive="syncScrollbar"
-      >
-        <!-- 仅作用于内容区域正中央的转圈加载遮罩（零布局占位） -->
-        <div class="blog-sheet-spinner-anchor" aria-hidden="true">
-          <Transition name="loader-fade">
-            <div
-              v-if="contentLoading"
-              class="blog-sheet-spinner-overlay"
-              role="status"
-              aria-label="内容加载中"
-            >
-              <span class="app-loader-ring" />
-            </div>
-          </Transition>
-        </div>
+.blog-icon-btn:hover {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-nav-active-bg);
+  color: var(--ui-ink);
+}
 
-        <main id="blog-main" ref="contentEl" tabindex="-1" class="blog-content">
-          <slot />
-        </main>
-      </div>
+/* 蓝图虚线贯通菜单：沉底置于亮暗色切换上方，释放顶部品牌区呼吸感 */
 
-      <!-- 与 .blog-sheet 同网格格位的独立浮层宿主（覆盖整张内容卡片，不干扰正文排版与滚动高度） -->
-      <div id="blog-sheet-overlay" class="blog-sheet-overlay-host" />
+/* 左侧 30×30 虚线外框图标卡（与上方 30×30 Logo 精准垂直对齐） */
 
-      <!-- Content 右侧独立 1:1 外置自定义滚动条卡片（支持滚轮与触控板滚动手势） -->
-      <div
-        class="blog-scroll-rail"
-        :class="{ 'is-inactive': !canScroll, 'is-active-scroll': isScrolled || isDragging }"
-        aria-hidden="true"
-        @wheel="onRailWheel"
-      >
-        <div ref="scrollTrack" class="blog-scroll-track" @pointerdown="onTrackPointerDown">
-          <div class="blog-scroll-guide">
-            <div class="blog-scroll-fill" :style="fillStyle" />
-          </div>
-          <div
-            class="blog-scroll-thumb"
-            :class="{ 'is-dragging': isDragging }"
-            :style="thumbStyle"
-            @pointerdown="onThumbPointerDown"
-            @pointermove="onThumbPointerMove"
-            @pointerup="onThumbPointerUp"
-            @pointercancel="onThumbPointerUp"
-          >
-            <span class="blog-scroll-grip" aria-hidden="true" />
-          </div>
-        </div>
-        <span class="blog-scroll-percent">{{ canScroll ? `${scrollPercent}%` : '—' }}</span>
-      </div>
-    </div>
+/* 右侧双行信息区：紧贴图标卡右侧，由虚线中轴从图标框无缝延展穿过主标题与副信息之间 */
 
-    <dialog id="blog-drawer" ref="drawer" class="blog-drawer" aria-label="站点侧栏" @click.self="closeMenu" @close="menuOpen = false">
-      <BlogSidebar :theme="theme" mobile @set-theme="setTheme" @navigate="closeMenu" @close="closeMenu" />
-    </dialog>
-  </div>
-</template>
+/* 从虚线图标卡右缘延续而出的水平虚线分割线 */
+
+/* 激活态：虚线图标卡点亮品牌主色紫，延伸虚线同步染上紫韵 */
+
+/* 收起态：右侧双行与延展虚线平滑收起，左侧 30×30 虚线图标卡与顶部 30×30 Logo 严格同轴居中 */
+
+/* 收起模式下的精简圆形亮/暗色切换按钮 */
+
+/* 底部紧凑双段式全圆角亮色/暗色滑动开关 */
+
+/* 右侧 2×2 独立圆角卡片网格：Header + 回到顶部 / Content + 外置 1:1 滚动条 */
+
+.blog-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-rows: 44px minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+
+/* 卡片 2：独立 Header 卡片 */
+
+.blog-topbar {
+  grid-column: 1;
+  grid-row: 1;
+  height: 44px;
+  padding: 0 7px 0 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--ui-canvas);
+  box-shadow: var(--ui-shadow-sheet);
+  transition: background-color 240ms ease, border-color 240ms ease;
+}
+
+/* Header 右侧独立圆形「回到顶部」按钮卡片（中性灰克制进度环，无发光与花哨悬停） */
+
+.blog-top-btn {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-grid;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-canvas);
+  color: var(--ui-ink-muted);
+  box-shadow: var(--ui-shadow-sheet);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.blog-top-ring {
+  transform: rotate(-90deg);
+}
+
+.blog-top-ring-track {
+  fill: none;
+  stroke: var(--ui-scrollbar-track-edge);
+  stroke-width: 1.5;
+  opacity: 0.7;
+  transition: stroke 200ms ease;
+}
+
+.blog-top-ring-bar {
+  fill: none;
+  stroke: var(--ui-scrollbar-ring);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 120ms linear, stroke 200ms ease;
+}
+
+.blog-top-btn.is-scrolled {
+  color: var(--ui-ink-secondary);
+}
+
+.blog-breadcrumb {
+  color: var(--ui-ink-muted);
+  text-overflow: ellipsis;
+}
+
+.blog-breadcrumb-root {
+  color: var(--ui-ink-muted);
+  transition: color 130ms ease;
+}
+
+.blog-breadcrumb-root:hover {
+  color: var(--ui-ink);
+}
+
+.blog-breadcrumb-sep {
+  color: var(--ui-border-strong);
+}
+
+.blog-breadcrumb-current {
+  color: var(--ui-ink);
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+
+.blog-topbar-right {
+  flex: none;
+}
+
+/* 浏览器实时性能独立胶囊（FPS 与 内存 拆分展示） */
+
+.blog-telemetry-pill {
+  display: inline-flex;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  background: var(--ui-surface-subtle);
+  color: var(--ui-ink-secondary);
+  font-family: var(--font-mono);
+}
+
+.blog-telemetry-pill svg {
+  color: var(--ui-ink-muted);
+  flex: none;
+}
+
+.blog-telemetry-fps .blog-fps-icon {
+  color: #16a34a;
+}
+
+.blog-telemetry-fps .blog-fps-icon.is-warn {
+  color: #d97706;
+}
+
+.blog-telemetry-fps .blog-fps-icon.is-low {
+  color: #dc2626;
+}
+
+.blog-fps-num {
+  font-weight: 650;
+  color: var(--ui-ink);
+}
+
+.blog-fps-unit {
+  color: var(--ui-ink-muted);
+  margin-left: -1px;
+}
+
+/* Header 右侧全圆角同心搜索胶囊 */
+
+.blog-header-search {
+  width: clamp(190px, 21vw, 256px);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  background: var(--ui-surface-subtle);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, width 180ms ease;
+}
+
+.blog-header-search:hover {
+  background: var(--ui-surface-hover);
+}
+
+.blog-header-search:focus-within {
+  width: clamp(210px, 24vw, 286px);
+  border-color: var(--ui-border-strong);
+  background: var(--ui-canvas);
+  box-shadow: 0 0 0 3px var(--ui-hover-ring-fill), 0 0 0 4px var(--ui-hover-ring-edge);
+}
+
+.blog-header-search-icon {
+  color: var(--ui-ink-muted);
+  flex: none;
+}
+
+.blog-header-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font-size: 12.5px;
+  line-height: 1;
+  outline: none;
+}
+
+.blog-header-search input::placeholder {
+  color: var(--ui-ink-muted);
+}
+
+.blog-header-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.blog-header-search-clear {
+  border: 0;
+  border-radius: 50%;
+  background: var(--ui-pill-active);
+  color: var(--ui-ink-muted);
+  flex: none;
+}
+
+.blog-header-search-clear:hover {
+  color: var(--ui-ink);
+}
+
+/* 卡片 3：独立 Content 卡片（隐藏内部原生滚动条，交给外置 1:1 轨道） */
+
+.blog-sheet {
+  grid-column: 1;
+  grid-row: 2;
+  overflow-y: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--ui-canvas);
+  box-shadow: var(--ui-shadow-sheet);
+  scrollbar-width: none;
+  transition: background-color 240ms ease, border-color 240ms ease;
+}
+
+/* 与 .blog-sheet 重叠于同一网格单元的浮层宿主：整页雾化面板等通过 Teleport 挂载于此，完全脱离文档流 */
+
+.blog-sheet-overlay-host {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  z-index: 30;
+  border-radius: var(--ui-radius-panel);
+}
+
+.blog-workspace:has(.library-fog-overlay) .blog-sheet {
+  overflow-y: hidden;
+}
+
+.blog-workspace:has(.library-fog-overlay) .blog-scroll-rail {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.blog-sheet::-webkit-scrollbar {
+  display: none;
+}
+
+.blog-sheet.is-dragging {
+  scroll-behavior: auto !important;
+  user-select: none;
+}
+
+/* 内容卡片局部居中转圈圈（零布局占位，仅覆盖 .blog-sheet 可视区） */
+
+.blog-sheet-spinner-anchor {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+}
+
+.blog-sheet-spinner-overlay {
+  height: calc(100dvh - 58px);
+  background: color-mix(in srgb, var(--ui-canvas) 74%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+/* 卡片 4：Content 外置 1:1 调节器风格滚动竖轨（背后细线轨道 + 悬浮调节器滑块 + 底部读数） */
+
+.blog-scroll-rail {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  padding: 16px 0 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--ui-canvas);
+  box-shadow: var(--ui-shadow-sheet);
+  transition: background-color 240ms ease, border-color 240ms ease;
+}
+
+.blog-scroll-track {
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+
+/* 背后精简细线轨道（营造硬件调节器 / Fader 的滑动质感） */
+
+.blog-scroll-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--ui-scrollbar-line);
+  transform: translateX(-50%);
+  transition: background-color 220ms ease;
+}
+
+.blog-scroll-guide::before,
+.blog-scroll-guide::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ui-scrollbar-line);
+  transform: translateX(-50%);
+  transition: background-color 220ms ease;
+}
+
+.blog-scroll-guide::before {
+  top: -2px;
+}
+
+.blog-scroll-guide::after {
+  bottom: -2px;
+}
+
+.blog-scroll-fill {
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--ui-scrollbar-line-fill);
+}
+
+/* 骑跨在细线之上的中性灰调节器滑块（无发光、无多余 hover 跳动） */
+
+.blog-scroll-thumb {
+  top: 0;
+  left: 50%;
+  margin-left: -6px;
+  border: 1px solid var(--ui-scrollbar-thumb-border);
+  background: var(--ui-scrollbar-thumb-bg);
+  cursor: grab;
+  touch-action: none;
+  transition: border-color 180ms ease, background-color 180ms ease, opacity 180ms ease;
+}
+
+.blog-scroll-grip {
+  border-top: 1.5px solid var(--ui-scrollbar-thumb-grip);
+  border-bottom: 1.5px solid var(--ui-scrollbar-thumb-grip);
+}
+
+.blog-scroll-thumb.is-dragging {
+  cursor: grabbing;
+  background: var(--ui-nav-active-bg);
+}
+
+.blog-scroll-percent {
+  font-family: var(--font-mono);
+  font-weight: 550;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ui-ink-muted);
+  transition: color 180ms ease;
+}
+
+.blog-scroll-rail.is-active-scroll .blog-scroll-percent {
+  color: var(--ui-accent-ink);
+}
+
+.blog-scroll-rail.is-inactive .blog-scroll-track {
+  cursor: default;
+}
+
+.blog-scroll-rail.is-inactive .blog-scroll-thumb {
+  opacity: 0.32;
+  cursor: default;
+  pointer-events: none;
+}
+
+.blog-content {
+  min-height: 100%;
+  padding: 18px 20px 28px;
+  container: blog-content / inline-size;
+}
+
+/* 仅正文内容区平滑入场/退场过渡（短退场 + 柔和入场，避免明显空白闪烁） */
+
+.page-content-enter-active {
+  transition: opacity 210ms cubic-bezier(0.22, 1, 0.36, 1), transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-content-leave-active {
+  transition: opacity 95ms ease-out;
+}
+
+.page-content-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.page-content-leave-to {
+  opacity: 0;
+}
+
+.blog-mobile-trigger,
+.blog-drawer {
+  display: none;
+}
+
+.blog-skip {
+  inset: 10px auto auto 10px;
+  padding: 7px 12px;
+  border: 1px solid var(--ui-border);
+  color: var(--ui-ink);
+  background: var(--ui-canvas);
+  box-shadow: var(--ui-shadow-float);
+  transform: translateY(calc(-100% - 16px));
+}
+
+.blog-skip:focus {
+  transform: none;
+}
+
+.blog-shell :where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ui-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* 胶囊式搜索框与编辑框由外层容器呈现聚焦环，内层 input 不再重复绘制矩形焦点外框 */
+
+.blog-shell :where(.blog-header-search input, .sites-search-input, .library-search-input, .trash-editor-input):focus-visible {
+  outline: none;
+}
+
+@media (width < 58rem) {
+  .blog-telemetry-mem {
+    display: none;
+  }
+}
+
+@media (width < 44rem) {
+  .blog-telemetry-pill {
+    display: none;
+  }
+  .blog-header-search {
+    width: 150px;
+  }
+}
+
+/* 移动端自适应 */
+
+@media (width < 52rem) {
+  html {
+    scrollbar-gutter: stable;
+  }
+  .blog-shell,
+  .blog-shell.is-collapsed {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    padding: 4px;
+    overflow: visible;
+  }
+  .blog-rail,
+  .blog-desktop-toggle {
+    display: none;
+  }
+  .blog-mobile-trigger {
+    display: inline-grid;
+  }
+  .blog-workspace {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100dvh - 8px);
+  }
+  .blog-top-btn,
+  .blog-scroll-rail {
+    display: none;
+  }
+  .blog-topbar {
+    position: sticky;
+    top: 4px;
+    z-index: 20;
+    height: 44px;
+    padding: 0 7px 0 10px;
+  }
+  .blog-sheet {
+    overflow: visible;
+    scrollbar-width: auto;
+  }
+  .blog-sheet-overlay-host {
+    position: fixed;
+    inset: 52px 4px 4px 4px;
+    z-index: 35;
+  }
+  body:has(.library-fog-overlay) {
+    overflow: hidden;
+  }
+  .blog-content {
+    padding: 14px 12px 24px;
+  }
+  .blog-drawer[open] {
+    display: block;
+    position: fixed;
+    inset: 4px auto 4px 4px;
+    width: min(268px, 84vw);
+    height: calc(100dvh - 8px);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-panel);
+    color: var(--ui-ink);
+    background: var(--ui-canvas);
+    box-shadow: 0 14px 36px rgb(15 23 42 / 0.14);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .blog-drawer::backdrop {
+    background: rgb(15 23 42 / 0.25);
+    backdrop-filter: blur(2px);
+  }
+  body:has(.blog-drawer[open]) {
+    overflow: hidden;
+  }
+}
+</style>
