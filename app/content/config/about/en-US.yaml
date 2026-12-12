@@ -1,0 +1,233 @@
+profile:
+  greeting: Hi, I’m Kertoriy
+  tagline: I’m a full-stack developer who likes tinkering with code and interfaces. This is where I keep dev notes, tools I use and things I’ve learned along the way.
+  birthTag: 02Yer
+  seoDescription: Meet Kertoriy and explore my desk setup, favorite technologies, tools, AI models and games, INTP profile and contact details.
+  badges:
+    - Full-stack developer
+    - Interface enthusiast
+    - INTP
+sections:
+  devices:
+    title: My desk setup
+    description: Select a marker on the desk to see the specs and role of each device in my dual-computer, dual-monitor setup.
+  techs:
+    title: Technologies I use
+    description: These are the tools I reach for to build backend services, frontend interfaces and mobile apps, run databases and manage containers.
+  tools:
+    title: Favorite tools
+    description: I pair editors with coding agents to handle repetitive tasks and leave more time for architecture and details.
+  models:
+    title: Favorite models
+    description: I switch models depending on whether I’m writing code, reviewing a design, sorting out an idea or brainstorming.
+  games:
+    title: Favorite games
+    description: Away from the keyboard, I like to wander through Teyvat and slow down with its soundtrack.
+  socials:
+    title: Get in touch
+    description: Copy a handle or email address to talk about tech, design or something you’re building.
+deskImage: devices/desk-setup.jpg
+devices:
+  - id: kuangshi-x
+    role: Primary machine
+    name: Mechrevo Kuangshi X
+    shortName: Kuangshi X
+    desc: My Windows machine for development and gaming, with an i3-13500HX, RTX 5060, 32 GB of RAM and a 2 TB SSD.
+    image: devices/mechrevo-kuangshi-x.jpg
+    icon: laptop
+    deskPos:
+      x: 15.5
+      y: 50
+  - id: e5-server
+    role: Primary machine
+    name: E5-2698 v4 workstation
+    shortName: E5 compute node
+    desc: An Ubuntu 26 machine with a Xeon E5-2698 v4, RTX 3060 Ti, 128 GB of ECC RAM and a 2 TB SSD. It keeps my containers, databases and background services running.
+    image: devices/xeon-e5-server.jpg
+    icon: server
+    deskPos:
+      x: 90.5
+      y: 42
+  - id: redmi-a27q
+    role: Dual monitors
+    name: Redmi A27Q 2026 × 2
+    shortName: Redmi dual monitors
+    desc: Two 27-inch 2K 120 Hz displays. I use one for code and terminals and the other for docs and live previews.
+    image: devices/redmi-a27q-2026.jpg
+    icon: monitor
+    deskPos:
+      x: 53
+      y: 33
+  - id: aula-f87-pro
+    role: Mechanical keyboard
+    name: AULA F87 Pro Grandmaster Edition
+    shortName: AULA F87 Pro
+    desc: An 87-key mechanical keyboard in caramel latte colors. The light touch stays comfortable through long coding sessions.
+    image: devices/aula-f87-pro.jpg
+    icon: keyboard
+    deskPos:
+      x: 50
+      y: 79
+  - id: logi-m750
+    role: Wireless mouse
+    name: Logitech M750
+    shortName: Logitech M750
+    desc: A quiet pearl-white wireless mouse with a fast scroll wheel for navigating code and documentation.
+    image: devices/logi-m750.jpg
+    icon: mouse
+    deskPos:
+      x: 71.8
+      y: 79.5
+  - id: beitong-kunpeng20
+    role: Controller
+    name: Betop Kunpeng 20
+    shortName: Betop Kunpeng 20
+    desc: My gray-and-white wireless controller for gaming, with three connection modes, Beichen sticks and microswitch buttons.
+    image: devices/beitong-kunpeng20.jpg
+    icon: gamepad
+    deskPos:
+      x: 50.4
+      y: 61
+  - id: dji-mic-mini
+    role: Coding microphone
+    name: DJI Mic Mini
+    shortName: DJI Mic Mini
+    desc: A tiny wireless mic for dictating ideas and requirements while coding.
+    image: devices/dji-mic-mini.jpg
+    icon: mic
+    deskPos:
+      x: 30.6
+      y: 78
+  - id: gallop-pro-x20
+    role: Bone conduction headphones
+    name: Gallop Pro X20
+    shortName: Gallop X20
+    desc: Light open-ear headphones for music and meetings that let me hear what’s happening around me.
+    image: devices/gallop-pro-x20.jpg
+    icon: headphones
+    deskPos:
+      x: 86.2
+      y: 80
+  - id: iqoo-neo10
+    role: Everyday phone
+    name: iQOO Neo10
+    shortName: iQOO Neo10
+    desc: My 12 GB / 512 GB daily driver for messaging, jotting down ideas and testing mobile pages on a real device.
+    image: devices/iqoo-neo10.jpg
+    icon: smartphone
+    deskPos:
+      x: 20.3
+      y: 80
+techs:
+  - name: SpringBoot
+    note: Clear conventions keep backend work straightforward.
+    logo: sites/springboot.svg
+  - name: Vite
+    note: Fast hot reload lets me see a one-pixel change immediately.
+    logo: sites/vite.svg
+  - name: Vue3
+    note: The Composition API feels natural when building interfaces.
+    logo: sites/vue.svg
+  - name: TailwindCss
+    note: Utility classes make it easy to fine-tune small details.
+    logo: sites/tailwind.svg
+  - name: Python
+    note: The language that got me into programming.
+    logo: sites/python.svg
+  - name: Flutter
+    note: My favorite toolkit for cross-platform mobile apps.
+    logo: sites/flutter.svg
+  - name: PostgreSQL
+    note: My go-to relational database.
+    logo: sites/postgresql.svg
+  - name: Redis
+    note: A staple for caching and real-time state.
+    logo: sites/redis.svg
+  - name: MQTT
+    note: A lightweight, reliable protocol for real-time messaging.
+    logo: sites/mqtt.svg
+  - name: Caddy
+    note: Automatic HTTPS with almost no setup.
+    logo: sites/caddy.svg
+  - name: Docker
+    note: Build once and distribute applications in containers.
+    logo: sites/docker.svg
+tools:
+  - name: Codex
+    note: My coding partner for terminal and engineering tasks.
+    logo: sites/codex.svg
+  - name: ClaudeCode
+    note: A command-line tool I use for reasoning and refactoring.
+    logo: sites/claudecode.svg
+  - name: Cursor
+    note: AI completion and editing across multiple files.
+    logo: sites/cursor.svg
+    invertDark: true
+  - name: Antigravity
+    note: An agent workspace for design and browser checks.
+    logo: sites/antigravity.svg
+  - name: VsCode
+    note: My longtime editor with an extensive plugin ecosystem.
+    logo: sites/vscode.svg
+models:
+  - name: Claude
+    note: I like its code style, long-context understanding and refactoring.
+    logo: sites/claude.svg
+  - name: Gemini
+    note: A versatile assistant for visual tasks and long inputs.
+    logo: sites/gemini.svg
+  - name: ChatGPT
+    note: Where I often start with questions, brainstorming and troubleshooting.
+    logo: sites/chatgpt.svg
+    invertDark: true
+  - name: DeepSeek
+    note: An affordable open reasoning model that handles Chinese well.
+    logo: sites/deepseek.svg
+games:
+  - name: Genshin Impact
+    genre: Open-world RPG
+    desc: I love Teyvat’s scenery, music and characters. A walk through the lights of Liyue Harbor is a favorite way to unwind.
+    image: games/genshin.jpg
+personality:
+  mbti: INTP
+  archetype: The Logician
+  mascot: about/intp-mascot.png
+  summary: I like taking systems apart to understand how they work and finding a structure that makes sense before building.
+  dimensions:
+    - letter: I
+      title: Introversion
+      desc: I think most clearly on my own and like to work through a complex system in my head before I start.
+    - letter: N
+      title: Intuition
+      desc: I look for underlying patterns, how structures evolve and how an architecture will scale.
+    - letter: T
+      title: Thinking
+      desc: I care about cause and effect, precise language and the little details that keep code tidy.
+    - letter: P
+      title: Perceiving
+      desc: I stay curious and readily refactor when I find a simpler way to do something.
+futureStatus:
+  title: Taking it easy
+  badge: Achievements & plans
+  subtitle: For now I’m making time to code, explore and enjoy the present.
+socials:
+  - key: wechat
+    name: WeChat
+    handle: kertoriy
+    logo: sites/wechat.svg
+  - key: bilibili
+    name: Bilibili
+    handle: kertoriy
+    logo: sites/bilibili.svg
+  - key: qq
+    name: QQ
+    handle: "3512924221"
+    logo: sites/qq.svg
+  - key: mail163
+    name: 163 Mail
+    handle: kertoriy@163.com
+    logo: sites/mail163.svg
+  - key: gmail
+    name: Gmail
+    handle: kertoriy@gmail.com
+    logo: sites/gmail.svg

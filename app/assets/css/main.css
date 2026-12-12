@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./article-prose.css";
 
 @theme inline {
   --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -45,6 +46,7 @@
 :root[data-theme="dark"] {
   --ui-chrome: #09090b;
   --ui-canvas: #16131a;
+  --ui-article-canvas: #1e1f22;
   --ui-surface-subtle: #1f1b24;
   --ui-surface-hover: #28242e;
   --ui-pill-active: rgb(145 71 255 / 0.16);
@@ -90,6 +92,7 @@
 :root[data-theme="light"] {
   --ui-chrome: #f3f3f5;
   --ui-canvas: #ffffff;
+  --ui-article-canvas: #f9fafb;
   --ui-surface-subtle: #f9f9f9;
   --ui-surface-hover: #f3f3f5;
   --ui-pill-active: rgb(130 56 245 / 0.1);
@@ -277,6 +280,12 @@
 
   .ui-btn-primary {
     @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-transparent bg-accent px-4.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-accent-hover;
+  }
+
+  /* 悬浮阅读控件只在胶囊内模糊背景，按钮之间的正文保持清晰。 */
+  .ui-floating-btn {
+    @apply pointer-events-auto inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border/85 bg-canvas/85 px-3 text-xs font-medium whitespace-nowrap text-ink-secondary backdrop-blur-md transition-colors duration-150 hover:border-border-strong hover:bg-canvas hover:text-ink;
+    box-shadow: var(--ui-shadow-control);
   }
 
   .icon-tile {

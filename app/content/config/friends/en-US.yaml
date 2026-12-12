@@ -1,0 +1,37 @@
+items:
+  - name: 风物笔记
+    desc: Frontend engineering, interface design and everyday observations.
+    url: https://example.com/wind-notes
+    avatar: friends/avatar-1.svg
+    group: Tech & experiments
+    tag: Frontend engineering
+  - name: 半糖实验室
+    desc: Ongoing experiments with productivity tools, interactions and open source.
+    url: https://example.com/halfsugar-lab
+    avatar: friends/avatar-2.svg
+    group: Tech & experiments
+    tag: Independent development
+  - name: 星尘手札
+    desc: Practical notes on TypeScript, compilers and modern web architecture.
+    url: https://example.com/stardust-dev
+    avatar: friends/avatar-6.svg
+    group: Tech & experiments
+    tag: Full-stack notes
+  - name: 紫藤书房
+    desc: A quiet Markdown garden with excerpts from books and films.
+    url: https://example.com/wisteria-study
+    avatar: friends/avatar-3.svg
+    group: Reading & gardens
+    tag: Digital garden
+  - name: 青苔小院
+    desc: An archive of slow writing, film photography and everyday moments.
+    url: https://example.com/moss-yard
+    avatar: friends/avatar-4.svg
+    group: Reading & gardens
+    tag: Journal
+  - name: 月见茶室
+    desc: Interface design, typography and discoveries from independent blogs.
+    url: https://example.com/tsukimi-tea
+    avatar: friends/avatar-5.svg
+    group: Reading & gardens
+    tag: Design notes

@@ -29,6 +29,7 @@ function formatMB(bytes: number): string {
 }
 
 export function useBrowserMemory() {
+  const { t } = useI18n()
   const telemetry = ref<BrowserTelemetry>({
     fps: { supported: false, label: '', detail: '', value: 60 },
     memory: { supported: false, label: '', detail: '' }
@@ -52,20 +53,20 @@ export function useBrowserMemory() {
       const used = `${usedMB.toFixed(1)} MB`
       const total = formatMB(heap.totalJSHeapSize)
       const limitGB = (heap.jsHeapSizeLimit / (1024 * 1024 * 1024)).toFixed(1)
-      const deviceText = deviceRam ? ` · 设备内存约 ${deviceRam} GB` : ''
+      const deviceText = deviceRam ? ` · ${t('shell.deviceMemory', { ram: deviceRam })}` : ''
 
       return {
         supported: true,
         label: used,
         value: Number(usedMB.toFixed(1)),
-        detail: `页面 JS 堆内存：已用 ${used} / 已分配 ${total}，上限 ${limitGB} GB${deviceText}`
+        detail: t('shell.heap', { used, total, limit: limitGB }) + deviceText
       }
     }
 
     return {
       supported: false,
       label: '',
-      detail: '当前浏览器未开放 JS 堆内存数值接口'
+      detail: t('shell.noHeap')
     }
   }
 
@@ -99,7 +100,7 @@ export function useBrowserMemory() {
           supported: true,
           label: `${fps} FPS`,
           value: fps,
-          detail: `当前页面实时渲染帧率：${fps} FPS（约 ${frameMs} ms / 帧）`
+          detail: t('shell.liveFps', { fps, ms: frameMs })
         },
         memory: sampleMemory()
       }
@@ -110,7 +111,7 @@ export function useBrowserMemory() {
         supported: true,
         label: '60 FPS',
         value: 60,
-        detail: '当前页面实时渲染帧率（采样中…）'
+        detail: t('shell.sampling')
       },
       memory: sampleMemory()
     }

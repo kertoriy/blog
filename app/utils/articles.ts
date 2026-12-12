@@ -1,4 +1,6 @@
-import { parseMarkdownDocument, type TocHeading } from './markdown'
+import { shallowReactive } from 'vue'
+import { articleFiles } from './articleFiles'
+import { parseMarkdownDocument, type ParsedFrontmatter, type ParsedMarkdown, type TocHeading } from './markdown'
 import { countArticleWords } from './articleMetrics'
 import { stripArticleImageBlocks } from './articleImageMarkdown'
 
@@ -12,17 +14,21 @@ export interface BlogArticle {
   readTime: string
   wordCount: number
   summary: string
+  lang: string
+  sources: ParsedFrontmatter['sources']
+  seo?: ParsedFrontmatter['seo']
   cover: string
+  previews?: { card: string, hero: string }
   body: string
   html: string
   headings: TocHeading[]
 }
 
-const rawModules = import.meta.glob<string>('../content/articles/*.md', {
-  query: '?raw',
-  import: 'default',
-  eager: true
-})
+// 编辑预览、文库卡片和阅读页共用相同的默认图及站点子路径。
+export function resolveArticleCover(cover: string, baseURL: string) {
+  if (!cover) return `${baseURL}blog-desk.webp`
+  return /^https?:\/\//i.test(cover) ? cover : `${baseURL}${cover.replace(/^\//, '')}`
+}
 
 function extractSummary(body: string): string {
   const plain = stripArticleImageBlocks(body.replace(/```[\s\S]*?```/g, ''))
@@ -38,33 +44,35 @@ function estimateReadTime(wordCount: number): string {
   return `${Math.max(1, Math.ceil(wordCount / 300))} min`
 }
 
-export const articles: BlogArticle[] = Object.entries(rawModules)
-  .map(([path, raw], index) => {
-    const fileSlug = path.split('/').pop()?.replace(/\.md$/, '') ?? `article-${index + 1}`
-    const parsed = parseMarkdownDocument(raw)
-    const slug = parsed.meta.slug && parsed.meta.slug !== 'untitled' ? parsed.meta.slug : fileSlug
-    const hasExplicitReadTime = /^readTime\s*:/m.test(raw)
-    const wordCount = countArticleWords(parsed.body)
+// 构建时的文章和编辑预览使用同一套摘要、字数与阅读时长规则，不把自动推导的值写回文件。
+export function createBlogArticle({ meta, body, html, headings }: ParsedMarkdown, previews?: BlogArticle['previews']): BlogArticle {
+  const wordCount = countArticleWords(body)
+  return {
+    ...meta,
+    id: meta.slug,
+    readTime: meta.readTime || estimateReadTime(wordCount),
+    wordCount,
+    summary: meta.summary.trim() || extractSummary(body),
+    previews,
+    body,
+    html,
+    headings
+  }
+}
 
-    return {
-      id: slug,
-      slug,
-      title: parsed.meta.title,
-      date: parsed.meta.date,
-      category: parsed.meta.category,
-      tags: parsed.meta.tags,
-      readTime: hasExplicitReadTime ? parsed.meta.readTime : estimateReadTime(wordCount),
-      wordCount,
-      summary: parsed.meta.summary || extractSummary(parsed.body),
-      cover: parsed.meta.cover,
-      body: parsed.body,
-      html: parsed.html,
-      headings: parsed.headings
-    }
-  })
-  .sort((a, b) => b.date.localeCompare(a.date))
+function parseArticles(files: typeof articleFiles) {
+  return Object.entries(files)
+    .flatMap(([path, { default: raw, previews }], index) => {
+      if (raw === null) return []
+      const fileSlug = path.split('/').pop()?.replace(/\.md$/, '') ?? `article-${index + 1}`
+      const parsed = parseMarkdownDocument(raw)
+      if (!parsed.meta.slug || parsed.meta.slug === 'untitled') parsed.meta.slug = fileSlug
+      return createBlogArticle(parsed, previews)
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
 
-export const siteArticleStats = (() => {
+function articleStats(articles: BlogArticle[]) {
   const totalArticles = articles.length
   const totalWords = articles.reduce((sum, article) => sum + article.wordCount, 0)
   const totalTags = new Set(articles.flatMap(article => article.tags)).size
@@ -91,10 +99,23 @@ export const siteArticleStats = (() => {
     categories,
     latestDate: articles[0]?.date ?? '—'
   }
-})()
+}
 
-export function getArticleBySlug(slug: string): BlogArticle {
-  return articles.find(item => item.slug === slug) ?? articles[0]!
+export const articles = shallowReactive(parseArticles(articleFiles))
+export const siteArticleStats = shallowReactive(articleStats(articles))
+
+if (import.meta.hot) {
+  // 原地更新文库与统计数据，阻断 Markdown 变动向编辑器传播。保留光标、撤销历史和本次原文。
+  import.meta.hot.accept('./articleFiles', (updated) => {
+    if (!updated) return
+    const next = parseArticles(updated.articleFiles)
+    articles.splice(0, articles.length, ...next)
+    Object.assign(siteArticleStats, articleStats(next))
+  })
+}
+
+export function getArticleBySlug(slug: string) {
+  return articles.find(item => item.slug === slug)
 }
 
 export function getArchiveGroups() {

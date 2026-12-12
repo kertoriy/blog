@@ -1,0 +1,63 @@
+items:
+  - title: ChatGPT
+    desc: OpenAI’s chat and coding assistant for questions, brainstorming and debugging
+    category: AI & everyday tools
+    url: https://chatgpt.com
+    logo: sites/chatgpt.svg
+    invertDark: true
+  - title: Claude
+    desc: An AI assistant for reading long documents, reasoning about architecture and refactoring code
+    category: AI & everyday tools
+    url: https://claude.ai
+    logo: sites/claude.svg
+  - title: GitHub
+    desc: Repository hosting, open-source discovery and collaboration on static blogs
+    category: AI & everyday tools
+    url: https://github.com
+    logo: sites/github.svg
+    invertDark: true
+  - title: Cloudflare
+    desc: Global edge delivery, DNS and static hosting with Pages
+    category: AI & everyday tools
+    url: https://www.cloudflare.com
+    logo: sites/cloudflare.svg
+  - title: Nuxt
+    desc: Nuxt 4 documentation, directory conventions and static generation guides
+    category: Development & docs
+    url: https://nuxt.com
+    logo: sites/nuxt.svg
+  - title: Vue 3
+    desc: Vue’s Composition API and reactivity documentation
+    category: Development & docs
+    url: https://vuejs.org
+    logo: sites/vue.svg
+  - title: Tailwind CSS
+    desc: Utility-first CSS and a reference for v4 theme variables
+    category: Development & docs
+    url: https://tailwindcss.com
+    logo: sites/tailwind.svg
+  - title: TypeScript
+    desc: Official references for types, utilities and project configuration
+    category: Development & docs
+    url: https://www.typescriptlang.org
+    logo: sites/typescript.svg
+  - title: Figma
+    desc: Collaborative interface design, prototyping and asset export
+    category: Design & productivity
+    url: https://www.figma.com
+    logo: sites/figma.svg
+  - title: Lucide
+    desc: Open-source line icons with a consistent stroke
+    category: Design & productivity
+    url: https://lucide.dev
+    logo: sites/lucide.svg
+  - title: Excalidraw
+    desc: A sketch-style whiteboard for architecture diagrams and flowcharts
+    category: Design & productivity
+    url: https://excalidraw.com
+    logo: sites/excalidraw.svg
+  - title: Vite
+    desc: Frontend builds and a development server with hot module replacement
+    category: Design & productivity
+    url: https://vite.dev
+    logo: sites/vite.svg

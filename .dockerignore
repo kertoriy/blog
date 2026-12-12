@@ -2,6 +2,7 @@
 .github
 .nuxt
 .output
+dist
 .nitro
 .cache
 .data
@@ -15,5 +16,4 @@ docs
 !.env.example
 caddy_data
 caddy_config
-README.md
 AGENTS.md

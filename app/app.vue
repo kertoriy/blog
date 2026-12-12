@@ -7,7 +7,7 @@
       v-if="fullScreenLoading"
       class="app-fullscreen-loader fixed inset-0 z-120 grid place-items-center"
       role="status"
-      aria-label="页面加载中"
+      :aria-label="t('shell.loadingPage')"
     >
       <span class="app-loader-ring is-lg rounded-full" aria-hidden="true" />
     </div>
@@ -15,18 +15,33 @@
 
   <NuxtLayout>
     <NuxtPage
-      :keepalive="{ max: 10 }"
-      :page-key="r => r.path"
+      :keepalive="{ max: 10, exclude: ['EditArticlePage', 'NewArticlePage'] }"
+      :page-key="r => routeBaseName(r) === 'library-edit-slug' ? 'edit:' + r.params.slug : routeBaseName(r) === 'library-new' ? 'library-new' : r.path"
       :transition="{ name: 'page-content', mode: 'out-in' }"
     />
   </NuxtLayout>
 </template>
 
 <script setup lang="ts">
+
+const { t, localeCodes } = useI18n()
+// 只在同一次编辑中跨语言保留输入。离开后释放原文和撤销历史，再进入时重新读取文件。
+const routeBaseName = useRouteBaseName()
 const { fullScreenLoading } = useAppLoading()
 
+const localeHead = useLocaleHead()
+// 结构化数据与 i18n 共用规范网址，避免将筛选参数、章节锚点和本地开发地址当成新页面。
+useBlogSeo(() => localeHead.value.link.find(link => link.rel === 'canonical')?.href)
+useHead(() => {
+  const head = localeHead.value
+  // Nuxt 会为地区语言额外生成短代码。页面只声明已注册的完整语言和默认入口，保留规范链接。
+  return {
+    ...head,
+    link: head.link.filter(link => link.rel !== 'alternate' || link.hreflang === 'x-default'
+      || localeCodes.value.some(code => code === link.hreflang))
+  }
+})
 useHead({
-  htmlAttrs: { lang: 'zh-CN' },
   script: [
     {
       innerHTML: `(() => {

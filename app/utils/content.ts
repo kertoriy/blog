@@ -3,33 +3,29 @@
  *
  * 所有可维护数据都以文件形式存放在 `app/content/` 下，组件与页面只读取这里导出的结果：
  * - 文章正文：`app/content/articles/*.md`（由 `~/utils/articles` 解析）
- * - 站点配置：`app/content/config/site.md`
- * - 常用网站：`app/content/config/sites.md`
- * - 友链：`app/content/config/friends.md`
- * - 碎碎念：`app/content/notes/*.md`（一条记录一个文件，文件名格式见下方注释）
- * - 关于页面：`app/content/config/about.md`
- * - 情绪垃圾桶：`app/content/config/trash.md`
- * - 作息计划与打卡单独通过服务端按月加载：`app/content/config/routine.md`
+ * - 站点、常用网站、友链与关于页：`app/content/config/<页面>/<语言>.yaml`
+ * - 碎碎念：`app/content/notes/YYYY-MM.yaml`（按月归档）
  *
  * 日常维护只需编辑上述数据文件，无需改动组件代码。
  */
 
 import { parse } from 'yaml'
-import aboutRaw from '~/content/config/about.md?raw'
-import friendsRaw from '~/content/config/friends.md?raw'
-import siteRaw from '~/content/config/site.md?raw'
-import sitesRaw from '~/content/config/sites.md?raw'
-import trashRaw from '~/content/config/trash.md?raw'
+import type { CoverDomains } from '#shared/articleCover'
+import type { ConfigLocale } from '#shared/contentLocale'
+import type { NoteItem } from '#shared/notes'
 
-// 结构化页面依赖稳定的字段和关联 ID；从 Markdown 的 YAML 配置区读取，
-// 配置缺失或格式错误时直接提示文件名，避免静默丢失数据。
-function parseContentDocument(raw: string, filename: string): Record<string, unknown> {
-  const match = raw.replace(/^\uFEFF/, '').match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
-  if (!match) throw new Error(`[内容配置] ${filename} 缺少 YAML 配置区`)
+const configFiles = import.meta.glob<string>('../content/config/*/*.yaml', {
+  eager: true, query: '?raw', import: 'default'
+})
+
+// 页面配置必须是 YAML 映射；解析失败时报告文件名，方便定位配置错误。
+function readConfig(filename: string): Record<string, unknown> {
+  const raw = configFiles['../content/config/' + filename]
+  if (raw === undefined) throw new Error(`[内容配置] 缺少 ${filename}`)
   try {
-    const data: unknown = parse(match[1]!)
+    const data: unknown = parse(raw)
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      throw new Error('配置区必须是键值映射')
+      throw new Error('配置必须是键值映射')
     }
     return data as Record<string, unknown>
   }
@@ -38,26 +34,11 @@ function parseContentDocument(raw: string, filename: string): Record<string, unk
   }
 }
 
-function contentItems<T>(data: Record<string, unknown>, filename: string): T[] {
+function contentItems<T>(filename: string): T[] {
+  const data = readConfig(filename)
   if (!Array.isArray(data.items)) throw new Error(`[内容配置] ${filename} 的 items 必须是列表`)
   return data.items as T[]
 }
-
-const aboutFile = parseContentDocument(aboutRaw, 'about.md')
-const friendsFile = parseContentDocument(friendsRaw, 'friends.md')
-const siteFile = parseContentDocument(siteRaw, 'site.md')
-const sitesFile = parseContentDocument(sitesRaw, 'sites.md')
-const trashFile = parseContentDocument(trashRaw, 'trash.md')
-
-export interface TrashContent {
-  mascot?: string
-  mascotAlt?: string
-  hint?: string
-  pleaLines?: string[]
-  weapons?: Record<string, { name?: string, image?: string }>
-}
-
-export const trashContent = trashFile as TrashContent
 
 /* -------------------------------------------------------------------------- */
 /* 站点基础配置                                                                */
@@ -70,10 +51,13 @@ export interface SiteConfig {
   subtitle: string
   homeDescription?: string
   homeSeoDescription?: string
-  pageSeoDescriptions?: Partial<Record<'library' | 'archive' | 'notes' | 'routine' | 'sites' | 'friends' | 'trash', string>>
+  pageSeoDescriptions?: Partial<Record<'library' | 'archive' | 'notes' | 'sites' | 'friends', string>>
   siteUrl: string
+  coverDomains?: CoverDomains
   githubUrl?: string | null
   avatar: string
+  /** 群号是可复制的标识，旧配置没有群号时仍可按群名查找。 */
+  fanGroupNumber?: string
   fanGroupQr: string
   fanGroupName: string
   fanGroupDesc: string
@@ -87,10 +71,9 @@ export interface SiteConfig {
   icpUrl: string
 }
 
-export const siteConfig = siteFile as unknown as SiteConfig
 export const defaultSiteHeroImage = 'hero-keqing.jpg'
 
-function resolveSiteGitHubLink(configured = siteConfig.githubUrl) {
+function resolveSiteGitHubLink(configured: SiteConfig['githubUrl']) {
   // 旧文件缺少字段时沿用原地址；清空字段则隐藏入口。公开页面同样校验原文里的链接。
   const value = configured === undefined ? 'https://github.com/kertoriy/blog' : configured
   if (typeof value !== 'string') return null
@@ -102,9 +85,7 @@ function resolveSiteGitHubLink(configured = siteConfig.githubUrl) {
   return { href: link.href, label, isRepository: label.includes('/') }
 }
 
-export const siteGitHubLink = resolveSiteGitHubLink()
-
-export function resolveSiteHeroImage(baseURL: string) {
+export function resolveSiteHeroImage(baseURL: string, siteConfig: SiteConfig) {
   const configured = typeof siteConfig.heroImage === 'string' ? siteConfig.heroImage.trim() : ''
   const image = configured || defaultSiteHeroImage
   // Studio 上传的是公开地址，只有 public 目录中的相对路径才需要加部署前缀。
@@ -126,11 +107,6 @@ export interface SiteLinkItem {
   invertDark?: boolean
 }
 
-export const siteLinks = contentItems<SiteLinkItem>(sitesFile, 'sites.md').map(item => ({
-  ...item,
-  invertDark: item.invertDark === true
-}))
-
 /* -------------------------------------------------------------------------- */
 /* 友链                                                                        */
 /* -------------------------------------------------------------------------- */
@@ -145,88 +121,21 @@ export interface FriendItem {
   tag: string
 }
 
-export const friends = contentItems<FriendItem>(friendsFile, 'friends.md')
-
 /* -------------------------------------------------------------------------- */
 /* 碎碎念                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/**
- * 一条碎碎念 = 一个 Markdown 文件，放在 `app/content/notes/` 下。
- * 文件名固定格式：`YYYY-MM-DD-标签.md`，例如：
- *
- * - `2026-11-23-随想.md` → 2026-11-23 / 随想
- * - `2026-11-22-折腾.md` → 2026-11-22 / 折腾
- *
- * 同一天需要记多条时，在末尾追加序号区分：`2026-11-23-随想-2.md`。
- * 文件正文直接使用 Markdown，无需 frontmatter；保留单换行与空行分段。
- */
+export { noteTags, type NoteItem, type NoteTag } from '#shared/notes'
 
-const NOTE_TAGS = ['随想', '折腾', '灵感', '日常'] as const
-
-export type NoteTag = typeof NOTE_TAGS[number]
-
-export const noteTags: NoteTag[] = [...NOTE_TAGS]
-
-export interface NoteItem {
-  id: string
-  /** 发布日期，格式：YYYY-MM-DD */
-  date: string
-  /** 统一标签（与顶部筛选栏一一对应） */
-  tag: NoteTag
-  wordCount: number
-}
-
-const noteWordCounts = import.meta.glob<number>('../content/notes/*.md', {
-  query: '?note-word-count',
+const noteIndex = import.meta.glob<NoteItem[]>('../content/notes/*.yaml', {
+  query: '?note-index',
   import: 'default',
   eager: true
 })
 
-const NOTE_FILE_PATTERN = /^(\d{4}-\d{2}-\d{2})-([^\s-]+)(?:-(\d+))?$/
-
-function parseNoteFile(baseName: string, wordCount: number): NoteItem | null {
-  const matched = baseName.match(NOTE_FILE_PATTERN)
-  const [, date, tag] = matched ?? []
-  const month = date ? Number(date.slice(5, 7)) : 0
-  const day = date ? Number(date.slice(8, 10)) : 0
-
-  if (
-    !matched
-    || !date
-    || !NOTE_TAGS.includes(tag as NoteTag)
-    || month < 1
-    || month > 12
-    || day < 1
-    || day > 31
-  ) {
-    if (import.meta.dev) {
-      console.warn(
-        `[碎碎念] 跳过无法解析的文件：${baseName}.md，文件名应为 YYYY-MM-DD-标签.md（标签限：${NOTE_TAGS.join(' / ')}）`
-      )
-    }
-    return null
-  }
-
-  if (!wordCount) {
-    if (import.meta.dev) {
-      console.warn(`[碎碎念] 跳过内容为空的文件：${baseName}.md`)
-    }
-    return null
-  }
-
-  return {
-    id: baseName,
-    date,
-    tag: tag as NoteTag,
-    wordCount
-  }
-}
-
-export const notes: NoteItem[] = Object.entries(noteWordCounts)
-  .map(([path, wordCount]) => parseNoteFile(path.split('/').pop()?.replace(/\.md$/, '') ?? '', wordCount))
-  .filter((note): note is NoteItem => note !== null)
-  .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id, 'zh-CN', { numeric: true }))
+// 各月合成一条时间线，同日多条记录按作者在 YAML 中的排列顺序展示。
+export const notes = Object.values(noteIndex).flat()
+  .sort((a, b) => b.date.localeCompare(a.date) || a.offset - b.offset)
 
 /* -------------------------------------------------------------------------- */
 /* 关于页面                                                                    */
@@ -339,25 +248,49 @@ const aboutSectionDefaults = {
 type AboutSectionKey = keyof typeof aboutSectionDefaults
 
 // 旧内容未配置章节文案时保留原展示。显式清空说明则隐藏该段落。
-const aboutSectionOverrides = aboutFile.sections as Partial<Record<AboutSectionKey, Partial<AboutSectionCopy>>> | undefined
-export const aboutSectionCopy = Object.fromEntries(
-  (Object.keys(aboutSectionDefaults) as AboutSectionKey[]).map((key) => {
-    const defaults = aboutSectionDefaults[key]
-    const custom = aboutSectionOverrides?.[key]
-    return [key, {
-      title: (typeof custom?.title === 'string' && custom.title.trim()) || defaults.title,
-      description: typeof custom?.description === 'string' ? custom.description : defaults.description
-    }]
-  })
-) as Record<AboutSectionKey, AboutSectionCopy>
+function sectionCopy(overrides: Partial<Record<AboutSectionKey, Partial<AboutSectionCopy>>> | undefined) {
+  return Object.fromEntries(
+    (Object.keys(aboutSectionDefaults) as AboutSectionKey[]).map((key) => {
+      const defaults = aboutSectionDefaults[key]
+      const custom = overrides?.[key]
+      return [key, {
+        title: (typeof custom?.title === 'string' && custom.title.trim()) || defaults.title,
+        description: typeof custom?.description === 'string' ? custom.description : defaults.description
+      }]
+    })
+  ) as Record<AboutSectionKey, AboutSectionCopy>
+}
 
-export const aboutProfile = aboutFile.profile as AboutProfile
-export const aboutDeskImage = aboutFile.deskImage as string
-export const aboutDevices = aboutFile.devices as AboutDevice[]
-export const aboutTechs = aboutFile.techs as AboutTech[]
-export const aboutTools = aboutFile.tools as AboutTech[]
-export const aboutModels = aboutFile.models as AboutTech[]
-export const aboutGames = aboutFile.games as AboutGame[]
-export const aboutPersonality = aboutFile.personality as AboutPersonality
-export const aboutFutureStatus = aboutFile.futureStatus as AboutFutureStatus
-export const aboutSocials = aboutFile.socials as AboutSocial[]
+interface AboutConfig {
+  profile: AboutProfile
+  sections?: Partial<Record<AboutSectionKey, Partial<AboutSectionCopy>>>
+  deskImage: string
+  devices: AboutDevice[]
+  techs: AboutTech[]
+  tools: AboutTech[]
+  models: AboutTech[]
+  games: AboutGame[]
+  personality: AboutPersonality
+  futureStatus: AboutFutureStatus
+  socials: AboutSocial[]
+}
+
+// 各语言独立维护完整配置，列表的顺序、数量与链接可以不同，不能按下标套用另一份内容。
+function loadContent(locale: ConfigLocale) {
+  const siteConfig = readConfig(`site/${locale}.yaml`) as unknown as SiteConfig
+  const about = readConfig(`about/${locale}.yaml`) as unknown as AboutConfig
+  return {
+    siteConfig,
+    siteGitHubLink: resolveSiteGitHubLink(siteConfig.githubUrl),
+    siteLinks: contentItems<SiteLinkItem>(`sites/${locale}.yaml`).map(item => ({
+      ...item, invertDark: item.invertDark === true
+    })),
+    friends: contentItems<FriendItem>(`friends/${locale}.yaml`),
+    about: { ...about, sections: sectionCopy(about.sections) }
+  }
+}
+
+export const contentByLocale = {
+  'zh-CN': loadContent('zh-CN'),
+  'en-US': loadContent('en-US')
+}

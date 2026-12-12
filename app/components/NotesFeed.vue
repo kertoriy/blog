@@ -1,7 +1,7 @@
 <template>
   <div>
-    <ol class="chat-feed my-0 flex w-full min-w-0 list-none flex-col gap-7 pt-2 pb-2 pl-0" aria-label="碎碎念消息流">
-      <li v-for="note in loaded" :key="note.id" class="chat-entry flex w-full flex-col items-center gap-2.5">
+    <ol class="chat-feed my-0 flex w-full min-w-0 list-none flex-col gap-7 pb-2 pl-0" :aria-label="t('notes.feed')">
+      <li v-for="note in loaded" :key="`${note.date}:${note.offset}`" class="chat-entry flex w-full flex-col items-center gap-2.5">
         <div class="chat-meta-row flex items-center justify-center">
           <time class="feed-date-pill" :datetime="note.date">{{ note.date }}</time>
         </div>
@@ -9,7 +9,7 @@
         <article class="chat-bubble relative w-full overflow-hidden text-left rounded-2xl border border-dashed transition-[border-color,background-color,box-shadow] duration-200 ease-out px-5 py-4.5 @max-[600px]/blog-content:px-4 @max-[600px]/blog-content:py-3.5" :class="tagToneClass[note.tag]">
           <!-- 标签低透明大字背景水印（呼应首页/关于页水印语言） -->
           <span class="chat-tag-watermark pointer-events-none absolute right-4 bottom-2 z-0 select-none font-sans text-[clamp(38px,5.2cqi,54px)] font-extrabold leading-none tracking-[0.04em] whitespace-nowrap transition-opacity duration-200" aria-hidden="true">
-            <span class="chat-tag-watermark-hash mr-0.5 text-[0.74em] font-bold opacity-75">#</span>{{ note.tag }}
+            <span class="chat-tag-watermark-hash mr-0.5 text-[0.74em] font-bold opacity-75">#</span>{{ t('notes.tags.' + note.tag) }}
           </span>
 
           <!-- 渲染器会先转义原始 HTML，避免 Markdown 内容注入页面 -->
@@ -19,11 +19,11 @@
       </li>
     </ol>
     <div class="scroll-load-sentinel" aria-live="polite">
-      <button v-if="status === 'error'" type="button" class="scroll-load-trigger" @click="refresh()">加载失败，重试</button>
-      <span v-else-if="status !== 'success' || loading" class="scroll-load-status">正在加载…</span>
-      <button v-else-if="failed" type="button" class="scroll-load-trigger" @click="loadMore">加载失败，重试</button>
-      <button v-else-if="hasMore" ref="sentinel" type="button" class="scroll-load-trigger" @click="loadMore">加载更早的碎碎念</button>
-      <span v-else class="scroll-load-end">已到底部</span>
+      <button v-if="status === 'error'" type="button" class="scroll-load-trigger" @click="refresh()">{{ t('notes.retry') }}</button>
+      <span v-else-if="status !== 'success' || loading" class="scroll-load-status">{{ t('notes.loading') }}</span>
+      <button v-else-if="failed" type="button" class="scroll-load-trigger" @click="loadMore">{{ t('notes.retry') }}</button>
+      <button v-else-if="hasMore" ref="sentinel" type="button" class="scroll-load-trigger" @click="loadMore">{{ t('notes.older') }}</button>
+      <span v-else class="scroll-load-end">{{ t('library.end') }}</span>
     </div>
   </div>
 </template>
@@ -32,15 +32,19 @@
 import type { NoteItem, NoteTag } from '~/utils/content'
 import { renderMarkdown } from '~/utils/markdown'
 
+const { t } = useI18n()
+
 const props = defineProps<{ items: NoteItem[]; filter: string }>()
 const pageSize = 5
-const bodies = import.meta.glob<string>('../content/notes/*.md', { query: '?raw', import: 'default' })
+const bodies = import.meta.glob<string[]>('../content/notes/*.yaml', { query: '?note-body', import: 'default' })
 
 // 首批由 Nuxt 预渲染，后续批次按需读取构建产物，纯静态部署也能翻阅完整时间线。
 function readBatch(start: number) {
   return Promise.all(props.items.slice(start, start + pageSize).map(async note => {
-    const raw = await bodies[`../content/notes/${note.id}.md`]!()
-    return { ...note, html: renderMarkdown(raw.replace(/\r\n?/g, '\n').trim(), { preserveLineBreaks: true }).html }
+    const month = note.date.slice(0, 7)
+    const monthBodies = await bodies[`../content/notes/${month}.yaml`]!()
+    const body = monthBodies[note.offset]!
+    return { ...note, html: renderMarkdown(body, { preserveLineBreaks: true, belowTitle: true }).html }
   }))
 }
 

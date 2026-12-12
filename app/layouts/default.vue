@@ -1,6 +1,6 @@
 <template>
   <div class="blog-shell" :class="{ 'is-collapsed': sidebarCollapsed }">
-    <a href="#blog-main" class="blog-skip fixed z-50 rounded-[10px]">跳到正文</a>
+    <a href="#blog-main" class="blog-skip fixed z-50 rounded-[10px]">{{ t('shell.skip') }}</a>
 
     <aside class="blog-rail min-w-0 min-h-0 h-full overflow-hidden">
       <BlogSidebar
@@ -20,7 +20,7 @@
             ref="menuTrigger"
             type="button"
             class="blog-icon-btn blog-mobile-trigger place-items-center rounded-[9px] cursor-pointer"
-            aria-label="打开站点导航"
+            :aria-label="t('shell.open')"
             aria-controls="blog-drawer"
             :aria-expanded="menuOpen"
             @click="openMenu"
@@ -28,11 +28,11 @@
             <PanelLeftOpen :size="17" :stroke-width="1.75" aria-hidden="true" />
           </button>
 
-          <nav class="blog-breadcrumb flex items-center gap-1.75 min-w-0 text-[13px] whitespace-nowrap overflow-hidden" aria-label="当前位置">
-            <NuxtLink to="/" class="blog-breadcrumb-root">{{ siteConfig.name }}</NuxtLink>
-            <span class="blog-breadcrumb-sep select-none" aria-hidden="true">/</span>
+          <nav class="blog-breadcrumb flex items-center gap-1.75 min-w-0 text-[13px] whitespace-nowrap overflow-hidden" :aria-label="t('shell.breadcrumb')">
+            <NuxtLinkLocale to="/" class="blog-breadcrumb-root" :class="{ 'max-sm:hidden': readingSlug }">{{ siteConfig.name }}</NuxtLinkLocale>
+            <span class="blog-breadcrumb-sep select-none" :class="{ 'max-sm:hidden': readingSlug }" aria-hidden="true">/</span>
             <template v-if="breadcrumb.parent">
-              <NuxtLink :to="breadcrumb.parent.to" class="blog-breadcrumb-root">{{ breadcrumb.parent.label }}</NuxtLink>
+              <NuxtLinkLocale :to="breadcrumb.parent.to" class="blog-breadcrumb-root">{{ breadcrumb.parent.label }}</NuxtLinkLocale>
               <span class="blog-breadcrumb-sep select-none" aria-hidden="true">/</span>
             </template>
             <span class="blog-breadcrumb-current overflow-hidden">{{ breadcrumb.current }}</span>
@@ -40,12 +40,23 @@
         </div>
 
         <div class="blog-topbar-right flex items-center gap-1.5">
+          <ArticleReadActions v-if="readingSlug" :key="route.path" :slug="readingSlug" />
+          <SwitchLocalePathLink
+            v-if="nextLocale"
+            :locale="nextLocale.code"
+            :hreflang="nextLocale.language"
+            :aria-label="t('shell.switchLanguage', { language: nextLocale.name })"
+            :title="t('shell.switchLanguage', { language: nextLocale.name })"
+            class="blog-icon-btn min-h-8 min-w-8 place-items-center rounded-full"
+          >
+            <Languages :size="16" :stroke-width="1.75" aria-hidden="true" />
+          </SwitchLocalePathLink>
           <!-- 独立 FPS 实时帧率胶囊（配专属仪表盘图标） -->
           <div
             v-if="hasTelemetry && telemetry.fps.supported"
             class="blog-telemetry-pill blog-telemetry-fps items-center gap-1.25 h-7.5 rounded-full text-[11.5px] tabular-nums whitespace-nowrap cursor-default"
             :title="telemetry.fps.detail"
-            aria-label="页面实时帧率"
+            :aria-label="t('shell.fps')"
           >
             <Gauge
               :size="13"
@@ -66,30 +77,12 @@
             v-if="hasTelemetry && telemetry.memory.supported"
             class="blog-telemetry-pill blog-telemetry-mem items-center gap-1.25 h-7.5 rounded-full text-[11.5px] tabular-nums whitespace-nowrap cursor-default"
             :title="telemetry.memory.detail"
-            aria-label="页面内存占用"
+            :aria-label="t('shell.memory')"
           >
             <MemoryStick :size="12.5" :stroke-width="1.75" aria-hidden="true" />
             <span>{{ telemetry.memory.label }}</span>
           </div>
 
-          <form class="blog-header-search flex items-center gap-1.75 h-7.5 rounded-full" role="search" aria-label="站内搜索" @submit.prevent="submitHeaderSearch">
-            <Search :size="14" :stroke-width="1.75" class="blog-header-search-icon" aria-hidden="true" />
-            <input
-              v-model="headerQuery"
-              type="search"
-              placeholder="搜索文章、标签…"
-              aria-label="搜索文章或标签"
-            >
-            <button
-              v-if="headerQuery"
-              type="button"
-              class="blog-header-search-clear inline-grid place-items-center w-4.25 h-4.25 cursor-pointer"
-              aria-label="清空搜索"
-              @click="clearHeaderSearch"
-            >
-              <X :size="13" aria-hidden="true" />
-            </button>
-          </form>
         </div>
       </header>
 
@@ -98,8 +91,8 @@
         type="button"
         class="blog-top-btn relative place-items-center w-11 h-11 p-0 rounded-full cursor-pointer overflow-hidden"
         :class="{ 'is-scrolled': isScrolled }"
-        :title="isScrolled ? `回到顶部（已阅读 ${scrollPercent}%）` : '回到顶部'"
-        aria-label="回到顶部"
+        :title="isScrolled ? t('shell.topProgress', { percent: scrollPercent }) : t('shell.top')"
+        :aria-label="t('shell.top')"
         @click="scrollToTop"
       >
         <svg class="blog-top-ring absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 44 44" aria-hidden="true">
@@ -130,7 +123,7 @@
               v-if="contentLoading"
               class="blog-sheet-spinner-overlay grid place-items-center w-full"
               role="status"
-              aria-label="内容加载中"
+              :aria-label="t('shell.loadingContent')"
             >
               <span class="app-loader-ring rounded-full" />
             </div>
@@ -172,18 +165,31 @@
       </div>
     </div>
 
-    <dialog id="blog-drawer" ref="drawer" class="blog-drawer" aria-label="站点侧栏" @click.self="closeMenu" @close="menuOpen = false">
+    <dialog id="blog-drawer" ref="drawer" class="blog-drawer" :aria-label="t('shell.sidebar')" @click.self="closeMenu" @close="menuOpen = false">
       <BlogSidebar :theme="theme" mobile @set-theme="setTheme" @navigate="closeMenu" @close="closeMenu" />
     </dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ArrowUp, Gauge, MemoryStick, PanelLeftOpen, Search, X } from 'lucide-vue-next'
+import { ArrowUp, Gauge, Languages, MemoryStick, PanelLeftOpen } from 'lucide-vue-next'
+import ArticleReadActions from '~/components/ArticleReadActions.vue'
 import { articles } from '~/utils/articles'
-import { siteConfig } from '~/utils/content'
+import { sheetScrollKey } from '~/utils/sheetScroll'
 
+const routeBaseName = useRouteBaseName()
+const { t, locales, locale } = useI18n()
+// 单个入口按配置顺序切换语言，只有一种语言时隐藏。
+const nextLocale = computed(() => {
+  const available = locales.value
+  if (available.length < 2) return
+  const current = available.findIndex(language => language.code === locale.value)
+  return available[(current + 1) % available.length]
+})
+const { siteConfig } = useBlogContent()
 const route = useRoute()
+// 顶栏按文章路径切换操作。章节锚点只改变阅读位置，保留进入文章时的返回目标。
+const readingSlug = computed(() => routeBaseName(route) === 'library-slug' ? String(route.params.slug) : '')
 const router = useRouter()
 const { theme, setTheme } = useTheme()
 const { telemetry, hasTelemetry } = useBrowserMemory()
@@ -196,7 +202,6 @@ const scrollTrack = useTemplateRef<HTMLDivElement>('scrollTrack')
 
 const menuOpen = ref(false)
 const sidebarCollapsed = ref(false)
-const headerQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
 
 // 外置 1:1 自定义滚动条状态
 const scrollTop = ref(0)
@@ -216,32 +221,23 @@ let dragStartScrollTop = 0
 let dragMaxThumbY = 1
 let dragMaxScroll = 0
 
-const routeTitles: Record<string, string> = {
-  '/': '首页',
-  '/library': '文库',
-  '/notes': '碎碎念',
-  '/archive': '归档',
-  '/sites': '常用网站',
-  '/friends': '友链',
-  '/routine': '作息打卡',
-  '/trash': '赛博情绪垃圾桶',
-  '/about': '关于'
+const pageTitleKeys: Record<string, string> = {
+  index: 'nav.home', library: 'nav.library', notes: 'nav.notes', archive: 'nav.archive',
+  sites: 'nav.sites', friends: 'nav.friends', about: 'nav.about',
+  'library-new': 'library.newArticle', 'library-edit-slug': 'editor.editArticle'
 }
 
 const breadcrumb = computed(() => {
-  const normalizedPath = route.path.length > 1 ? route.path.replace(/\/+$/, '') : route.path
-  if (normalizedPath.startsWith('/library/') && route.params.slug) {
+  // 使用不含语言后缀的路由名，避免语言前缀被误当成栏目或文章名。
+  const name = String(routeBaseName(route) ?? '')
+  if (name === 'library-slug' || name === 'library-edit-slug') {
     const found = articles.find(item => item.slug === route.params.slug)
     return {
-      parent: { label: '文库', to: '/library' },
+      parent: { label: t('nav.library'), to: '/library' },
       current: found?.title ?? String(route.params.slug)
     }
   }
-
-  return {
-    parent: null,
-    current: routeTitles[normalizedPath] ?? '页面'
-  }
+  return { parent: null, current: t(pageTitleKeys[name] ?? 'nav.page') }
 })
 
 const isScrolled = computed(() => scrollTop.value > 32)
@@ -261,8 +257,34 @@ const fillStyle = computed(() => ({
   height: `${canScroll.value ? Math.round(thumbOffset.value + thumbHeight.value * 0.5) : 0}px`
 }))
 
+// 阅读时滚动整张卡片，编辑时只滚动正文。进度、拖动和回顶始终使用同一个目标。
+let innerScroller: HTMLElement | null = null
+function scrollTarget() {
+  return innerScroller ?? sheet.value
+}
+
+provide(sheetScrollKey, (viewport, content) => {
+  isDragging.value = false
+  innerScroller = viewport
+  viewport.addEventListener('scroll', syncScrollbar, { passive: true })
+  // 编辑区高度固定，增删行和自动折行只会改变内部文档的高度。
+  resizeObserver?.observe(viewport)
+  resizeObserver?.observe(content)
+  syncScrollbar()
+  return () => {
+    viewport.removeEventListener('scroll', syncScrollbar)
+    resizeObserver?.unobserve(viewport)
+    resizeObserver?.unobserve(content)
+    // 切换月份或缓存页时，旧实例的清理不能解除新编辑器的绑定。
+    if (innerScroller !== viewport) return
+    innerScroller = null
+    isDragging.value = false
+    syncScrollbar()
+  }
+})
+
 function syncScrollbar() {
-  const el = sheet.value
+  const el = scrollTarget()
   const track = scrollTrack.value
   if (!el || !track) return
 
@@ -291,7 +313,7 @@ function syncScrollbar() {
 }
 
 function scrollToTop() {
-  sheet.value?.scrollTo({ top: 0, behavior: 'smooth' })
+  scrollTarget()?.scrollTo({ top: 0, behavior: 'smooth' })
   if (typeof window !== 'undefined' && window.scrollY > 0) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -299,7 +321,7 @@ function scrollToTop() {
 
 function onTrackPointerDown(event: PointerEvent) {
   if ((event.target as HTMLElement | null)?.closest('.blog-scroll-thumb')) return
-  const el = sheet.value
+  const el = scrollTarget()
   const track = scrollTrack.value
   if (!el || !track || !canScroll.value) return
 
@@ -312,7 +334,7 @@ function onTrackPointerDown(event: PointerEvent) {
 }
 
 function onThumbPointerDown(event: PointerEvent) {
-  const el = sheet.value
+  const el = scrollTarget()
   const track = scrollTrack.value
   if (!el || !track || !canScroll.value) return
 
@@ -328,10 +350,11 @@ function onThumbPointerDown(event: PointerEvent) {
 }
 
 function onThumbPointerMove(event: PointerEvent) {
-  if (!isDragging.value || !sheet.value) return
+  const el = scrollTarget()
+  if (!isDragging.value || !el) return
   const deltaY = event.clientY - dragStartY
   const nextTop = dragStartScrollTop + (deltaY / dragMaxThumbY) * dragMaxScroll
-  sheet.value.scrollTop = Math.max(0, Math.min(dragMaxScroll, nextTop))
+  el.scrollTop = Math.max(0, Math.min(dragMaxScroll, nextTop))
 }
 
 function onThumbPointerUp(event: PointerEvent) {
@@ -344,7 +367,7 @@ function onThumbPointerUp(event: PointerEvent) {
 }
 
 function onRailWheel(event: WheelEvent) {
-  const el = sheet.value
+  const el = scrollTarget()
   if (!el || !canScroll.value || event.ctrlKey) return
 
   let deltaY = event.deltaY
@@ -359,24 +382,6 @@ function onRailWheel(event: WheelEvent) {
   event.preventDefault()
   el.scrollBy({ top: deltaY, behavior: 'instant' as ScrollBehavior })
 }
-
-function submitHeaderSearch() {
-  const q = headerQuery.value.trim()
-  router.push(q ? { path: '/library', query: { q } } : '/library')
-}
-
-function clearHeaderSearch() {
-  headerQuery.value = ''
-  if (route.path === '/library') {
-    const nextQuery = { ...route.query }
-    delete nextQuery.q
-    router.replace({ path: '/library', query: nextQuery })
-  }
-}
-
-watch(() => route.query.q, (val) => {
-  headerQuery.value = typeof val === 'string' ? val : ''
-})
 
 function openMenu() {
   if (!drawer.value || drawer.value.open) return
@@ -422,11 +427,10 @@ function finishContentLoading() {
   }, remaining)
 }
 
-watch(() => route.path, async () => {
+watch([() => route.path, () => route.params.slug], async ([, slug], [, previousSlug]) => {
   closeMenu()
-  if (sheet.value) {
-    sheet.value.scrollTop = 0
-  }
+  // 同一篇文章切换读写模式时保留位置。其余页面立即回顶，停止上一页的平滑滚动。
+  if (!slug || slug !== previousSlug || route.hash) sheet.value?.scrollTo({ top: 0, behavior: 'instant' })
   await nextTick()
   syncScrollbar()
   window.setTimeout(syncScrollbar, 240)
@@ -666,63 +670,6 @@ onBeforeUnmount(() => {
   margin-left: -1px;
 }
 
-/* Header 右侧全圆角同心搜索胶囊 */
-
-.blog-header-search {
-  width: clamp(190px, 21vw, 256px);
-  padding: 0 12px;
-  border: 1px solid transparent;
-  background: var(--ui-surface-subtle);
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, width 180ms ease;
-}
-
-.blog-header-search:hover {
-  background: var(--ui-surface-hover);
-}
-
-.blog-header-search:focus-within {
-  width: clamp(210px, 24vw, 286px);
-  border-color: var(--ui-border-strong);
-  background: var(--ui-canvas);
-  box-shadow: 0 0 0 3px var(--ui-hover-ring-fill), 0 0 0 4px var(--ui-hover-ring-edge);
-}
-
-.blog-header-search-icon {
-  color: var(--ui-ink-muted);
-  flex: none;
-}
-
-.blog-header-search input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ui-ink);
-  font-size: 12.5px;
-  line-height: 1;
-  outline: none;
-}
-
-.blog-header-search input::placeholder {
-  color: var(--ui-ink-muted);
-}
-
-.blog-header-search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-}
-
-.blog-header-search-clear {
-  border: 0;
-  border-radius: 50%;
-  background: var(--ui-pill-active);
-  color: var(--ui-ink-muted);
-  flex: none;
-}
-
-.blog-header-search-clear:hover {
-  color: var(--ui-ink);
-}
-
 /* 卡片 3：独立 Content 卡片（隐藏内部原生滚动条，交给外置 1:1 轨道） */
 
 .blog-sheet {
@@ -737,7 +684,7 @@ onBeforeUnmount(() => {
   transition: background-color 240ms ease, border-color 240ms ease;
 }
 
-/* 与 .blog-sheet 重叠于同一网格单元的浮层宿主：整页雾化面板等通过 Teleport 挂载于此，完全脱离文档流 */
+/* 编辑工具条挂在内容卡片的独立浮层中，正文滚动时保持可用。 */
 
 .blog-sheet-overlay-host {
   grid-column: 1;
@@ -745,15 +692,6 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 30;
   border-radius: var(--ui-radius-panel);
-}
-
-.blog-workspace:has(.library-fog-overlay) .blog-sheet {
-  overflow-y: hidden;
-}
-
-.blog-workspace:has(.library-fog-overlay) .blog-scroll-rail {
-  opacity: 0.42;
-  pointer-events: none;
 }
 
 .blog-sheet::-webkit-scrollbar {
@@ -936,9 +874,9 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-/* 胶囊式搜索框与编辑框由外层容器呈现聚焦环，内层 input 不再重复绘制矩形焦点外框 */
+/* 胶囊式搜索框由外层容器呈现聚焦环，避免内层输入框重复绘制焦点外框。 */
 
-.blog-shell :where(.blog-header-search input, .sites-search-input, .library-search-input, .trash-editor-input):focus-visible {
+.blog-shell :where(.sites-search-input, .library-search-input):focus-visible {
   outline: none;
 }
 
@@ -952,8 +890,13 @@ onBeforeUnmount(() => {
   .blog-telemetry-pill {
     display: none;
   }
-  .blog-header-search {
-    width: 150px;
+}
+
+/* 桌面端阻止正文触顶、触底后的惯性传给窗口，也避免在侧栏或顶栏滑动时整页回弹。 */
+@media (width >= 52rem) {
+  html:has(.blog-shell),
+  .blog-sheet {
+    overscroll-behavior-y: none;
   }
 }
 
@@ -1003,9 +946,6 @@ onBeforeUnmount(() => {
     position: fixed;
     inset: 52px 4px 4px 4px;
     z-index: 35;
-  }
-  body:has(.library-fog-overlay) {
-    overflow: hidden;
   }
   .blog-content {
     padding: 14px 12px 24px;

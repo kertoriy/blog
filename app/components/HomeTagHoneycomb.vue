@@ -3,19 +3,19 @@
     <div class="blog-honeycomb-bar relative z-20 flex w-full flex-wrap items-center justify-between gap-3 py-2 pointer-events-none">
       <h2 id="blog-honeycomb-title" class="blog-pill-label m-0 inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-secondary rounded-full">
         <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-        标签蜂巢
+        {{ t('library.honeycomb') }}
       </h2>
-      <NuxtLink to="/library" class="blog-text-link inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] text-ink-secondary hover:text-ink font-medium transition-[background-color,color] duration-200">
-        全部标签
+      <NuxtLinkLocale to="/library" class="blog-text-link inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] text-ink-secondary hover:text-ink font-medium transition-[background-color,color] duration-200">
+        {{ t('home.browse') }}
         <ArrowRight :size="14" aria-hidden="true" />
-      </NuxtLink>
+      </NuxtLinkLocale>
     </div>
 
     <!-- 全域满铺蜂巢矩阵：四周环境六边形由外向内渐隐浮现，中央 13 枚为真实可交互核心 -->
     <div class="blog-honeycomb-stage z-10 flex items-center justify-center overflow-hidden absolute inset-0 @max-[600px]/blog-content:my-4 @max-[600px]/blog-content:relative @max-[600px]/blog-content:inset-auto">
       <span class="blog-honeycomb-aura pointer-events-none absolute inset-0" aria-hidden="true" />
 
-      <div class="blog-honeycomb-hive relative z-10 flex flex-col items-center" role="list" aria-label="六边形蜂窝标签索引">
+      <div class="blog-honeycomb-hive relative z-10 flex flex-col items-center" role="list" :aria-label="t('library.hexIndex')">
         <div
           v-for="(row, rowIdx) in honeycombRows"
           :key="rowIdx"
@@ -39,7 +39,7 @@
             </div>
 
             <!-- 中央核心可交互六边形标签 -->
-            <NuxtLink
+            <NuxtLinkLocale
               v-else
               :to="cell.to"
               role="listitem"
@@ -62,7 +62,7 @@
                 <span class="blog-hex-name font-semibold max-w-full whitespace-nowrap overflow-hidden">{{ cell.label }}</span>
                 <span class="blog-hex-meta inline-flex items-center justify-center rounded-full text-[10px] font-medium tabular-nums">{{ cell.meta }}</span>
               </span>
-            </NuxtLink>
+            </NuxtLinkLocale>
           </template>
         </div>
       </div>
@@ -88,6 +88,8 @@ import {
   Workflow
 } from 'lucide-vue-next'
 import { articles, siteArticleStats } from '~/utils/articles'
+
+const { t } = useI18n()
 
 interface HexCell {
   id: string
@@ -139,7 +141,7 @@ const honeycombRows = computed<HexCell[][]>(() => {
     .map(([name, count]) => ({
       id: `tag-${name}`,
       label: name,
-      meta: `${count} 篇`,
+      meta: t('count.articles', count),
       to: { path: '/library', query: { q: name } },
       icon: iconMap[name] ?? Hash
     }))
@@ -147,7 +149,7 @@ const honeycombRows = computed<HexCell[][]>(() => {
   const categoryCells: HexCell[] = siteArticleStats.categories.map(cat => ({
     id: `cat-${cat.name}`,
     label: cat.name,
-    meta: `分类 · ${cat.count}`,
+    meta: t('library.categoryCount', { count: cat.count }),
     to: { path: '/library', query: { q: cat.name } },
     icon: iconMap[cat.name] ?? Tag
   }))
@@ -155,15 +157,15 @@ const honeycombRows = computed<HexCell[][]>(() => {
   const extraCells: HexCell[] = [
     {
       id: 'topic-archive',
-      label: '时间归档',
-      meta: '按月索引',
+      label: t('library.timeArchive'),
+      meta: t('library.monthIndex'),
       to: '/archive',
       icon: Archive
     },
     {
       id: 'topic-sites',
-      label: '常用网站',
-      meta: '效率导航',
+      label: t('nav.sites'),
+      meta: t('library.directory'),
       to: '/sites',
       icon: Compass
     }
@@ -173,8 +175,8 @@ const honeycombRows = computed<HexCell[][]>(() => {
 
   const hubCell: HexCell = {
     id: 'hub-center',
-    label: '标签蜂巢',
-    meta: `${siteArticleStats.totalTags} 标签`,
+    label: t('library.honeycomb'),
+    meta: t('count.tags', siteArticleStats.totalTags),
     to: '/library',
     icon: Hexagon,
     isHub: true

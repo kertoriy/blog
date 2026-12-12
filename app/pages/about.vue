@@ -1,48 +1,38 @@
 <template>
   <div ref="aboutPageRef" class="about-page relative flex w-full flex-col">
-    <!-- 零占位吸顶章节目录胶囊（随时查看当前章节并一键直达任意一屏） -->
-    <div class="about-sticky-toc pointer-events-none sticky top-0 max-[52rem]:top-13 z-30 h-0 w-full overflow-visible" aria-label="关于页面目录">
-      <div ref="tocWrapRef" class="about-toc-inner relative flex w-full justify-end px-5 pt-4">
+    <!-- 目录与编辑入口共享悬浮栏，点击左侧入口仍按目录外部点击处理。 -->
+    <PageToolbar source-page="about" overlay>
+      <div ref="tocWrapRef" class="ml-auto flex min-w-0 justify-end" :aria-label="t('about.toc')">
         <button
           type="button"
-          class="about-toc-trigger pointer-events-auto inline-flex h-8 cursor-pointer items-center gap-2 px-3.5 text-xs rounded-full border font-medium backdrop-blur-md transition-[border-color,background-color,color] duration-150"
-          :class="tocOpen ? 'is-open' : 'border-border/85 text-ink-secondary hover:border-border-strong hover:text-ink'"
+          class="about-toc-trigger ui-floating-btn min-w-0 shrink gap-2 px-3.5"
+          :class="{ 'is-open': tocOpen }"
           :aria-expanded="tocOpen"
           aria-controls="about-toc-menu"
           @click="tocOpen = !tocOpen"
         >
           <i class="about-toc-dot size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          <span class="about-toc-current font-semibold text-ink">{{ activeChapter.label }}</span>
+          <span class="about-toc-current truncate font-semibold text-ink">{{ activeChapter.text }}</span>
           <span class="about-toc-sep h-3 w-px bg-border-strong/75" aria-hidden="true" />
           <List :size="13.5" :stroke-width="1.9" aria-hidden="true" />
-          <span>目录</span>
+          <span>{{ t('common.toc') }}</span>
         </button>
 
         <Transition name="about-toc-fade">
           <nav
             v-if="tocOpen"
             id="about-toc-menu"
-            class="about-toc-popover pointer-events-auto absolute top-13.5 right-5 z-40 flex w-53 flex-col gap-0.5 rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md"
-            aria-label="章节跳转"
+            class="about-toc-popover pointer-events-auto absolute top-full right-5 z-40 w-60 max-w-[calc(100%_-_2.5rem)] max-h-[min(30rem,calc(100dvh_-_8rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md max-[52rem]:right-3"
+            :aria-label="t('about.jump')"
           >
-            <button
-              v-for="chapter in aboutChapters"
-              :key="chapter.id"
-              type="button"
-              class="about-toc-item flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] border-0 px-2.5 py-1.5 text-left text-[12.5px] transition-colors duration-150"
-              :class="activeChapterId === chapter.id ? 'bg-accent-soft font-semibold text-accent-ink' : 'bg-transparent font-medium text-ink-secondary hover:bg-surface hover:text-ink'"
-              @click="jumpToChapter(chapter.id)"
-            >
-              <span class="about-toc-index font-mono text-[11px] tabular-nums opacity-65">{{ chapter.index }}</span>
-              <span class="about-toc-label truncate">{{ chapter.label }}</span>
-            </button>
+            <TocList :items="aboutChapters" :active-id="activeChapterId" :expanded-id="activeChapterId" @select="jumpToChapter" />
           </nav>
         </Transition>
       </div>
-    </div>
+    </PageToolbar>
 
     <!-- Scene 0：关于页沉浸开场（去背景图，自上而下居中对称排布） -->
-    <section id="about-intro" class="about-scene about-scene-intro relative flex w-full flex-col justify-center overflow-x-clip max-[52rem]:gap-6 px-7 py-7 sm:px-10 sm:py-8 max-[52rem]:px-4 max-[52rem]:py-9" aria-label="关于博主">
+    <section id="about-intro" class="about-scene about-scene-intro relative flex w-full flex-col justify-center overflow-x-clip max-[52rem]:gap-6 px-7 py-7 sm:px-10 sm:py-8 max-[52rem]:px-4 max-[52rem]:py-9" :aria-label="t('about.author')">
       <div class="about-scene-bg pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         <span class="about-scene-aura is-center absolute top-1/2 left-1/2 h-[min(86dvh,640px)] w-[min(86vw,680px)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
         <span class="about-scene-dots absolute inset-0 opacity-65" />
@@ -59,16 +49,16 @@
 
         <span class="about-hero-eyebrow inline-flex items-center gap-2 px-3.5 py-1 text-xs text-ink-secondary border border-border/75 font-medium backdrop-blur-md rounded-full">
           <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          ABOUT ME · 个人档案
+          {{ t('about.intro') }}
         </span>
 
-        <h1 class="about-hero-heading m-0 text-[clamp(34px,4.4cqi,52px)] font-bold leading-[1.15] tracking-[-0.035em] text-ink">{{ aboutProfile.greeting }}</h1>
+        <h1 class="about-hero-heading m-0 text-[clamp(34px,4.4cqi,52px)] font-bold leading-[1.15] tracking-[-0.035em] text-ink">{{ about.profile.greeting }}</h1>
 
-        <p class="about-hero-lead m-0 max-w-[46ch] text-[15px] leading-[1.82] text-ink-secondary">{{ aboutProfile.tagline }}</p>
+        <p class="about-hero-lead m-0 max-w-[46ch] text-[15px] leading-[1.82] text-ink-secondary">{{ about.profile.tagline }}</p>
 
-        <div class="about-hero-metrics flex flex-wrap items-center justify-center gap-6 py-1.5" aria-label="个人信息">
+        <div class="about-hero-metrics flex flex-wrap items-center justify-center gap-6 py-1.5" :aria-label="t('about.info')">
           <div class="about-hero-metric flex items-baseline gap-2">
-            <strong class="font-mono text-2xl font-bold leading-none tabular-nums text-ink">{{ aboutProfile.birthTag }}</strong>
+            <strong class="font-mono text-2xl font-bold leading-none tabular-nums text-ink">{{ about.profile.birthTag }}</strong>
           </div>
         </div>
       </div>
@@ -84,9 +74,9 @@
 
       <div class="about-devices-stage relative my-auto flex w-full flex-col items-center gap-5">
         <div class="about-devices-header flex flex-col items-center gap-2 text-center">
-          <h2 id="about-devices-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ aboutSectionCopy.devices.title }}</h2>
-          <p v-if="aboutSectionCopy.devices.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
-            {{ aboutSectionCopy.devices.description }}
+          <h2 id="about-devices-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ about.sections.devices.title }}</h2>
+          <p v-if="about.sections.devices.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
+            {{ about.sections.devices.description }}
           </p>
         </div>
 
@@ -94,71 +84,65 @@
           <!-- 左侧：可交互研发桌面图 + 设备坐标热点 -->
           <div class="about-desk-canvas relative w-full overflow-hidden rounded-[18px] border border-border/80">
             <img
-              :src="resolveAsset(aboutDeskImage)"
-              :alt="`${siteConfig.brand} 研发桌面全览`"
+              :src="resolveAsset(about.deskImage)"
+              :alt="t('about.desk', { brand: siteConfig.brand })"
               class="about-desk-photo block size-full object-cover select-none"
               loading="lazy"
             >
 
             <button
-              v-for="item in aboutDevices"
+              v-for="item in about.devices"
               :key="item.id"
               type="button"
               class="about-desk-pin absolute flex cursor-pointer items-center justify-center border-0 bg-transparent p-1 outline-none -translate-x-1/2 -translate-y-1/2"
-              :class="[
-                { 'is-active': activeDeviceId === item.id },
-                getPinAlignClass(item.deskPos.x)
-              ]"
+              :class="{ 'is-active': activeDeviceId === item.id }"
               :style="{ left: `${item.deskPos.x}%`, top: `${item.deskPos.y}%` }"
-              :aria-label="`查看 ${item.name}`"
+              :aria-label="t('about.view', { name: item.name })"
               :aria-pressed="activeDeviceId === item.id"
               @click="selectDevice(item.id)"
             >
-              <span class="about-desk-pin-dot relative inline-grid place-items-center rounded-full border-2 border-white/95 text-white backdrop-blur-sm transition-[transform,background-color,box-shadow] duration-200 ease-out size-7 @max-[560px]/blog-content:size-6">
+              <span class="about-desk-pin-dot relative inline-grid place-items-center rounded-full border-2 border-white/95 text-white backdrop-blur-sm transition-[background-color,box-shadow] duration-200 ease-out size-7 @max-[560px]/blog-content:size-6">
                 <component :is="deviceIconMap[item.icon]" :size="13" :stroke-width="2" aria-hidden="true" />
               </span>
-              <span class="about-desk-pin-label pointer-events-none absolute bg-neutral-950/84 px-2.5 py-0.5 text-[11px] whitespace-nowrap text-white rounded-full border-white/15">{{ item.shortName }}</span>
             </button>
           </div>
 
-          <!-- 右侧：当前选中设备的棚拍图与纯文字描述 -->
-          <div class="about-desk-inspector flex min-w-0 w-full flex-col" aria-live="polite">
-            <Transition name="about-device-swap" mode="out-in">
-              <article v-if="activeDevice" :key="activeDevice.id" class="about-device-spotlight w-full flex-col flex gap-3 @max-[840px]/blog-content:items-center @max-[840px]/blog-content:grid @max-[840px]/blog-content:gap-4">
-                <div class="about-device-media relative aspect-[16/9] overflow-hidden rounded-[14px] w-full">
-                  <img :src="resolveAsset(activeDevice.image)" :alt="activeDevice.name" class="size-full object-contain" loading="lazy">
+          <!-- 右侧：当前选中设备的图片与详情卡片 -->
+          <div class="about-desk-inspector grid min-w-0 w-full self-stretch rounded-[18px] border border-border/80 bg-canvas p-4 sm:p-5" aria-live="polite">
+            <article v-for="item in about.devices" :id="`about-device-${item.id}`" :key="item.id" :data-device-id="item.id" class="about-device-spotlight flex w-full flex-col justify-center gap-3 @max-[840px]/blog-content:items-center @max-[840px]/blog-content:grid @max-[840px]/blog-content:gap-4" :class="{ 'is-active': activeDeviceId === item.id }" :aria-hidden="activeDeviceId !== item.id">
+              <div class="about-device-media relative aspect-[16/9] overflow-hidden rounded-[14px] w-full">
+                <img :src="resolveAsset(item.image)" :alt="item.name" class="size-full object-contain" loading="lazy">
+              </div>
+
+              <div class="about-device-body flex flex-col px-0.5">
+                <div class="about-device-title-row flex items-center justify-between gap-2">
+                  <h3 class="about-device-name m-0 text-ink">{{ item.name }}</h3>
+                  <span class="about-device-role inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-ink-muted">
+                    <component :is="deviceIconMap[item.icon]" :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    {{ item.role }}
+                  </span>
                 </div>
 
-                <div class="about-device-body flex flex-col px-0.5">
-                  <div class="about-device-title-row flex items-center justify-between gap-2">
-                    <h3 class="about-device-name m-0 text-ink">{{ activeDevice.name }}</h3>
-                    <span class="about-device-role inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-ink-muted">
-                      <component :is="deviceIconMap[activeDevice.icon]" :size="12" :stroke-width="1.8" aria-hidden="true" />
-                      {{ activeDevice.role }}
-                    </span>
-                  </div>
-
-                  <p class="about-device-desc m-0 text-ink-secondary">{{ activeDevice.desc }}</p>
-                </div>
-              </article>
-            </Transition>
+                <p class="about-device-desc m-0 text-ink-secondary">{{ item.desc }}</p>
+              </div>
+            </article>
           </div>
         </div>
 
         <!-- 底部：极简圆点轮播指示器 + 左右切换箭头 -->
-        <div class="about-desk-carousel flex items-center justify-center gap-4 pt-1" role="region" aria-label="切换桌面设备">
+        <div class="about-desk-carousel flex items-center justify-center gap-4 pt-1" role="region" :aria-label="t('about.deviceSwitch')">
           <button
             type="button"
             class="about-carousel-nav inline-grid size-7.5 shrink-0 cursor-pointer place-items-center rounded-full border border-border/80 text-ink-secondary transition-[border-color,background-color,color] duration-150 hover:border-border-strong hover:text-ink"
-            aria-label="上一个设备"
+            :aria-label="t('about.prevDevice')"
             @click="stepDevice(-1)"
           >
             <ChevronLeft :size="15" :stroke-width="2" aria-hidden="true" />
           </button>
 
-          <div class="about-carousel-dots inline-flex items-center gap-1" role="tablist" aria-label="设备切换指示点">
+          <div class="about-carousel-dots inline-flex items-center gap-1" role="tablist" :aria-label="t('about.dots')">
             <button
-              v-for="item in aboutDevices"
+              v-for="item in about.devices"
               :key="item.id"
               type="button"
               role="tab"
@@ -176,7 +160,7 @@
           <button
             type="button"
             class="about-carousel-nav inline-grid size-7.5 shrink-0 cursor-pointer place-items-center rounded-full border border-border/80 text-ink-secondary transition-[border-color,background-color,color] duration-150 hover:border-border-strong hover:text-ink"
-            aria-label="下一个设备"
+            :aria-label="t('about.nextDevice')"
             @click="stepDevice(1)"
           >
             <ChevronRight :size="15" :stroke-width="2" aria-hidden="true" />
@@ -194,14 +178,14 @@
 
       <div class="about-tech-stage relative z-20 my-auto flex w-full flex-col items-center gap-7">
         <div class="about-devices-header flex flex-col items-center gap-2 text-center">
-          <h2 id="about-tech-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ aboutSectionCopy.techs.title }}</h2>
-          <p v-if="aboutSectionCopy.techs.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
-            {{ aboutSectionCopy.techs.description }}
+          <h2 id="about-tech-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ about.sections.techs.title }}</h2>
+          <p v-if="about.sections.techs.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
+            {{ about.sections.techs.description }}
           </p>
         </div>
 
         <div class="about-tech-grid flex flex-wrap items-start justify-center gap-x-6 gap-y-6 w-full">
-          <article v-for="tech in aboutTechs" :key="tech.name" class="about-tech-item flex flex-col items-center gap-2 px-2 py-1 text-center">
+          <article v-for="(tech, index) in about.techs" :id="`about-tech-${index + 1}`" :key="tech.name" class="about-tech-item flex flex-col items-center gap-2 px-2 py-1 text-center">
             <span class="about-tech-logo inline-grid shrink-0 place-items-center rounded-[14px] border border-border/80 size-13" aria-hidden="true">
               <img
                 :src="resolveAsset(tech.logo)"
@@ -230,14 +214,14 @@
 
       <div class="about-tech-stage relative z-20 my-auto flex w-full flex-col items-center gap-7">
         <div class="about-devices-header flex flex-col items-center gap-2 text-center">
-          <h2 id="about-tools-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ aboutSectionCopy.tools.title }}</h2>
-          <p v-if="aboutSectionCopy.tools.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
-            {{ aboutSectionCopy.tools.description }}
+          <h2 id="about-tools-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ about.sections.tools.title }}</h2>
+          <p v-if="about.sections.tools.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
+            {{ about.sections.tools.description }}
           </p>
         </div>
 
         <div class="about-tech-grid is-tools flex flex-wrap items-start justify-center gap-x-6 gap-y-6 w-full">
-          <article v-for="tool in aboutTools" :key="tool.name" class="about-tech-item flex flex-col items-center gap-2 px-2 py-1 text-center">
+          <article v-for="(tool, index) in about.tools" :id="`about-tool-${index + 1}`" :key="tool.name" class="about-tech-item flex flex-col items-center gap-2 px-2 py-1 text-center">
             <span class="about-tech-logo inline-grid shrink-0 place-items-center rounded-[14px] border border-border/80 size-13" aria-hidden="true">
               <img
                 :src="resolveAsset(tool.logo)"
@@ -265,14 +249,14 @@
 
       <div class="about-tech-stage relative z-20 my-auto flex w-full flex-col items-center gap-7">
         <div class="about-devices-header flex flex-col items-center gap-2 text-center">
-          <h2 id="about-models-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ aboutSectionCopy.models.title }}</h2>
-          <p v-if="aboutSectionCopy.models.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
-            {{ aboutSectionCopy.models.description }}
+          <h2 id="about-models-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ about.sections.models.title }}</h2>
+          <p v-if="about.sections.models.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
+            {{ about.sections.models.description }}
           </p>
         </div>
 
         <div class="about-tech-grid is-models flex flex-wrap items-start justify-center gap-x-6 gap-y-6 w-full">
-          <article v-for="model in aboutModels" :key="model.name" class="about-tech-item flex flex-col items-center gap-2 px-2 py-1 text-center">
+          <article v-for="(model, index) in about.models" :id="`about-model-${index + 1}`" :key="model.name" class="about-tech-item flex flex-col items-center gap-2 px-2 py-1 text-center">
             <span class="about-tech-logo inline-grid shrink-0 place-items-center rounded-[14px] border border-border/80 size-13" aria-hidden="true">
               <img
                 :src="resolveAsset(model.logo)"
@@ -301,14 +285,14 @@
 
       <div class="about-devices-stage relative my-auto flex w-full flex-col items-center gap-5">
         <div class="about-devices-header flex flex-col items-center gap-2 text-center">
-          <h2 id="about-games-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ aboutSectionCopy.games.title }}</h2>
-          <p v-if="aboutSectionCopy.games.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
-            {{ aboutSectionCopy.games.description }}
+          <h2 id="about-games-title" class="about-editorial-title m-0 text-[clamp(26px,3.2cqi,38px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ about.sections.games.title }}</h2>
+          <p v-if="about.sections.games.description" class="about-devices-sub m-0 max-w-[56ch] text-[13.5px] leading-[1.7] text-ink-secondary">
+            {{ about.sections.games.description }}
           </p>
         </div>
 
         <div class="about-games-grid w-full grid gap-7">
-          <article v-for="game in aboutGames" :key="game.name" class="about-game-item h-full flex-col">
+          <article v-for="(game, index) in about.games" :id="`about-game-${index + 1}`" :key="game.name" class="about-game-item h-full flex-col">
             <div class="about-game-media relative aspect-[16/9] overflow-hidden rounded-[18px] bg-surface w-full">
               <img :src="resolveAsset(game.image)" :alt="game.name" class="size-full object-cover" loading="lazy">
             </div>
@@ -333,14 +317,14 @@
       <div class="about-scene-bg pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         <span class="about-scene-aura is-left absolute -top-24 -left-24 size-130 rounded-full" />
         <span class="about-scene-dots absolute inset-0 opacity-65" />
-        <span class="about-scene-watermark absolute right-6 bottom-2 select-none font-sans text-[clamp(86px,13cqi,172px)] font-extrabold leading-none tracking-[0.06em] whitespace-nowrap">{{ aboutPersonality.mbti }}</span>
+        <span class="about-scene-watermark absolute right-6 bottom-2 select-none font-sans text-[clamp(86px,13cqi,172px)] font-extrabold leading-none tracking-[0.06em] whitespace-nowrap">{{ about.personality.mbti }}</span>
       </div>
 
       <div class="about-intp-stage relative z-20 my-auto grid w-full items-center gap-10">
         <div class="about-intp-mascot-wrap relative flex items-center justify-center">
           <img
-            :src="resolveAsset(aboutPersonality.mascot)"
-            :alt="`${aboutPersonality.mbti} 角色插图`"
+            :src="resolveAsset(about.personality.mascot)"
+            :alt="t('about.mascot', { type: about.personality.mbti })"
             loading="lazy"
             class="about-intp-mascot w-auto select-none object-contain h-[clamp(290px,42dvh,370px)] @max-[760px]/blog-content:h-60"
           >
@@ -348,14 +332,14 @@
 
         <div class="about-intp-content flex min-w-0 flex-col gap-4">
           <div class="about-intp-title-row flex flex-wrap items-center gap-3">
-            <h2 id="about-personality-title" class="about-mbti-big m-0 font-mono text-[clamp(48px,5.6cqi,72px)] font-extrabold leading-[0.95] tracking-[-0.04em]">{{ aboutPersonality.mbti }}</h2>
-            <span class="about-mbti-archetype inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold text-accent-ink">{{ aboutPersonality.archetype }}</span>
+            <h2 id="about-personality-title" class="about-mbti-big m-0 font-mono text-[clamp(48px,5.6cqi,72px)] font-extrabold leading-[0.95] tracking-[-0.04em]">{{ about.personality.mbti }}</h2>
+            <span class="about-mbti-archetype inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold text-accent-ink">{{ about.personality.archetype }}</span>
           </div>
 
-          <p class="about-intp-summary m-0 text-[13.5px] leading-[1.72] text-ink-secondary">{{ aboutPersonality.summary }}</p>
+          <p class="about-intp-summary m-0 text-[13.5px] leading-[1.72] text-ink-secondary">{{ about.personality.summary }}</p>
 
           <ul class="about-intp-list m-0 mt-1 flex list-none flex-col p-0">
-            <li v-for="dim in aboutPersonality.dimensions" :key="dim.letter" class="about-intp-row flex items-center gap-3.5 border-t border-dashed border-border py-3.5 last:border-b @max-[560px]/blog-content:flex-wrap">
+            <li v-for="dim in about.personality.dimensions" :key="dim.letter" class="about-intp-row flex items-center gap-3.5 border-t border-dashed border-border py-3.5 last:border-b @max-[560px]/blog-content:flex-wrap">
               <span class="about-intp-letter inline-grid size-7 shrink-0 place-items-center font-mono text-[13px] text-accent-ink rounded-lg border border-dashed font-bold">{{ dim.letter }}</span>
               <span class="about-intp-title shrink-0 text-[13.5px] font-semibold text-ink">{{ dim.title }}</span>
               <span class="about-intp-desc min-w-0 flex-1 text-[12.5px] leading-[1.6] text-ink-secondary">{{ dim.desc }}</span>
@@ -375,10 +359,10 @@
       <div class="about-chill-stage relative z-20 my-auto flex w-full flex-col items-center gap-4 text-center">
         <span class="about-hero-eyebrow inline-flex items-center gap-2 px-3.5 py-1 text-xs text-ink-secondary border border-border/75 font-medium backdrop-blur-md rounded-full">
           <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          {{ aboutFutureStatus.badge }}
+          {{ about.futureStatus.badge }}
         </span>
-        <h2 id="about-future-title" class="about-chill-title m-0 text-[clamp(44px,5.8cqi,72px)] font-bold leading-[1.12] tracking-[0.04em] text-ink">{{ aboutFutureStatus.title }}</h2>
-        <p class="about-chill-sub m-0 max-w-[44ch] text-[14.5px] leading-[1.8] text-ink-secondary">{{ aboutFutureStatus.subtitle }}</p>
+        <h2 id="about-future-title" class="about-chill-title m-0 text-[clamp(44px,5.8cqi,72px)] font-bold leading-[1.12] tracking-[0.04em] text-ink">{{ about.futureStatus.title }}</h2>
+        <p class="about-chill-sub m-0 max-w-[44ch] text-[14.5px] leading-[1.8] text-ink-secondary">{{ about.futureStatus.subtitle }}</p>
       </div>
     </section>
 
@@ -391,15 +375,15 @@
 
       <div class="about-finale-stage relative z-20 my-auto flex w-full flex-col items-center gap-8 text-center">
         <div class="flex flex-col items-center gap-2.5">
-          <h2 id="about-social-title" class="about-finale-heading m-0 text-[clamp(28px,3.6cqi,42px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ aboutSectionCopy.socials.title }}</h2>
-          <p v-if="aboutSectionCopy.socials.description" class="about-finale-desc m-0 max-w-[48ch] text-sm leading-[1.78] text-ink-secondary">
-            {{ aboutSectionCopy.socials.description }}
+          <h2 id="about-social-title" class="about-finale-heading m-0 text-[clamp(28px,3.6cqi,42px)] font-bold leading-[1.2] tracking-[-0.03em] text-ink">{{ about.sections.socials.title }}</h2>
+          <p v-if="about.sections.socials.description" class="about-finale-desc m-0 max-w-[48ch] text-sm leading-[1.78] text-ink-secondary">
+            {{ about.sections.socials.description }}
           </p>
         </div>
 
         <div class="about-contact-row flex w-full flex-wrap items-start justify-center gap-x-6 gap-y-6 border-y border-dashed border-border-strong/65 py-7">
           <button
-            v-for="item in aboutSocials"
+            v-for="item in about.socials"
             :key="item.key"
             type="button"
             class="about-contact-item flex min-w-38.75 flex-1 cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent px-2 py-1 text-center outline-none"
@@ -428,7 +412,7 @@
             <span class="about-contact-state mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150">
               <Check v-if="copiedSocial === item.key" :size="11.5" aria-hidden="true" />
               <Copy v-else :size="11.5" aria-hidden="true" />
-              <span>{{ copiedSocial === item.key ? '已复制' : '点击复制' }}</span>
+              <span>{{ copiedSocial === item.key ? t('common.copied') : t('common.clickCopy') }}</span>
             </span>
           </button>
           <a
@@ -445,7 +429,7 @@
             <span class="about-contact-handle font-mono text-[12.5px] text-ink-secondary break-all">{{ siteGitHubLink.label }}</span>
             <span class="about-contact-state mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150">
               <ArrowUpRight :size="11.5" aria-hidden="true" />
-              <span>打开 GitHub</span>
+              <span>{{ t('about.github') }}</span>
             </span>
           </a>
         </div>
@@ -456,6 +440,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
+import type { TocEntry } from '~/utils/toc'
 import {
   ArrowUpRight,
   Check,
@@ -477,27 +462,10 @@ import {
   Smartphone,
   Tv
 } from 'lucide-vue-next'
-import {
-  aboutDeskImage,
-  aboutDevices,
-  aboutFutureStatus,
-  aboutGames,
-  aboutModels,
-  aboutPersonality,
-  aboutProfile,
-  aboutSectionCopy,
-  aboutSocials,
-  aboutTechs,
-  aboutTools,
-  resolveSiteHeroImage,
-  siteConfig,
-  siteGitHubLink
-} from '~/utils/content'
+import { resolveSiteHeroImage } from '~/utils/content'
 
-useSeoMeta({
-  title: `关于 · ${siteConfig.name}`,
-  description: aboutProfile.seoDescription?.trim() || aboutProfile.tagline
-})
+const { t } = useI18n()
+const { siteConfig, siteGitHubLink, about } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
 
@@ -506,20 +474,28 @@ const tocWrapRef = ref<HTMLElement | null>(null)
 const tocOpen = ref(false)
 const activeChapterId = ref('about-intro')
 
-const aboutChapters = [
-  { id: 'about-intro', index: '01', label: '个人档案' },
-  { id: 'about-devices', index: '02', label: aboutSectionCopy.devices.title },
-  { id: 'about-tech', index: '03', label: aboutSectionCopy.techs.title },
-  { id: 'about-tools', index: '04', label: aboutSectionCopy.tools.title },
-  { id: 'about-models', index: '05', label: aboutSectionCopy.models.title },
-  { id: 'about-games', index: '06', label: aboutSectionCopy.games.title },
-  { id: 'about-personality', index: '07', label: `性格 · ${aboutPersonality.mbti}` },
-  { id: 'about-future', index: '08', label: aboutFutureStatus.badge || '成就 & 未来' },
-  { id: 'about-social', index: '09', label: aboutSectionCopy.socials.title }
-] as const
+// 子目录引用页面已有的卡片。目录与卡片使用当前语言的配置和排列顺序。
+function cardEntries(prefix: string, items: readonly { name: string }[]): TocEntry[] {
+  return items.map((item, index) => ({ id: `about-${prefix}-${index + 1}`, text: item.name }))
+}
+
+const aboutChapters = computed(() => [
+  { id: 'about-intro', text: t('about.profile') },
+  {
+    id: 'about-devices', text: about.value.sections.devices.title,
+    children: about.value.devices.map(item => ({ id: `about-device-${item.id}`, text: item.shortName || item.name }))
+  },
+  { id: 'about-tech', text: about.value.sections.techs.title, children: cardEntries('tech', about.value.techs) },
+  { id: 'about-tools', text: about.value.sections.tools.title, children: cardEntries('tool', about.value.tools) },
+  { id: 'about-models', text: about.value.sections.models.title, children: cardEntries('model', about.value.models) },
+  { id: 'about-games', text: about.value.sections.games.title, children: cardEntries('game', about.value.games) },
+  { id: 'about-personality', text: t('about.personality', { type: about.value.personality.mbti }) },
+  { id: 'about-future', text: about.value.futureStatus.badge || t('about.future') },
+  { id: 'about-social', text: about.value.sections.socials.title }
+])
 
 const activeChapter = computed(() =>
-  aboutChapters.find(item => item.id === activeChapterId.value) ?? aboutChapters[0]
+  aboutChapters.value.find(item => item.id === activeChapterId.value) ?? aboutChapters.value[0]!
 )
 
 const copiedSocial = ref<string | null>(null)
@@ -538,29 +514,19 @@ const deviceIconMap: Record<string, Component> = {
   smartphone: Smartphone
 }
 
-const activeDeviceId = ref(aboutDevices[0]?.id ?? '')
-
-const activeDevice = computed(() =>
-  aboutDevices.find(item => item.id === activeDeviceId.value) ?? aboutDevices[0]
-)
+const activeDeviceId = ref(about.value.devices[0]?.id ?? '')
 
 function selectDevice(id: string) {
   activeDeviceId.value = id
 }
 
 function stepDevice(delta: number) {
-  const total = aboutDevices.length
+  const total = about.value.devices.length
   if (!total) return
-  const currentIndex = aboutDevices.findIndex(item => item.id === activeDeviceId.value)
+  const currentIndex = about.value.devices.findIndex(item => item.id === activeDeviceId.value)
   const nextIndex = ((currentIndex >= 0 ? currentIndex : 0) + delta + total) % total
-  const target = aboutDevices[nextIndex]
+  const target = about.value.devices[nextIndex]
   if (target) selectDevice(target.id)
-}
-
-function getPinAlignClass(x: number) {
-  if (x < 20) return 'is-left'
-  if (x > 82) return 'is-right'
-  return ''
 }
 
 const socialIconMap: Record<string, Component> = {
@@ -570,19 +536,31 @@ const socialIconMap: Record<string, Component> = {
   globe: Globe2
 }
 
-const portraitSrc = aboutProfile.portrait?.trim() ? resolveAsset(aboutProfile.portrait.trim()) : resolveSiteHeroImage(baseURL)
+const portraitSrc = computed(() => {
+  const portrait = about.value.profile.portrait?.trim()
+  return portrait ? resolveAsset(portrait) : resolveSiteHeroImage(baseURL, siteConfig.value)
+})
 const logoSrc = computed(() => `${baseURL}logo.svg`)
 
 function resolveAsset(path: string) {
   return /^https?:\/\//.test(path) ? path : `${baseURL}${path.replace(/^\//, '')}`
 }
 
-function jumpToChapter(id: string) {
+async function jumpToChapter(id: string) {
   tocOpen.value = false
-  if (!import.meta.client) return
-  activeChapterId.value = id
   const target = document.getElementById(id)
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const chapter = target?.closest<HTMLElement>('.about-scene')
+  if (!target || !chapter) return
+  activeChapterId.value = chapter.id
+  // 设备卡片共用一个展示区域，须先切换轮播，再定位到可见的卡片。
+  if (target.dataset.deviceId) {
+    selectDevice(target.dataset.deviceId)
+    await nextTick()
+  }
+  target.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    block: target === chapter ? 'start' : 'center'
+  })
 }
 
 function handleDocumentClick(event: MouseEvent) {
@@ -620,7 +598,7 @@ onMounted(() => {
 
   const pageEl = aboutPageRef.value
   if (pageEl && 'IntersectionObserver' in window) {
-    const scrollRoot = pageEl.closest('.blog-sheet') as HTMLElement | null
+    // 观察视口中部的阅读位置，移动端的长章节也能成为当前章节。
     sectionObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -629,7 +607,7 @@ onMounted(() => {
           }
         }
       },
-      { root: scrollRoot, threshold: 0.55 }
+      { rootMargin: '-40% 0px -50% 0px' }
     )
     pageEl.querySelectorAll<HTMLElement>('section[id]').forEach(sec => sectionObserver?.observe(sec))
   }
@@ -667,11 +645,6 @@ onBeforeUnmount(() => {
 }
 
 /* 零占位吸顶章节目录胶囊（右上角常驻当前章节，点击展开 9 章快捷跳转） */
-
-.about-toc-trigger {
-  background-color: color-mix(in srgb, var(--ui-canvas) 84%, transparent);
-  box-shadow: var(--ui-shadow-control);
-}
 
 .about-toc-trigger.is-open {
   border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border-strong));
@@ -811,63 +784,19 @@ Scene 1：01 开发 の 设备（交互式研发桌面图 + 选中设备棚拍�
 }
 
 .about-desk-pin:hover .about-desk-pin-dot {
-  transform: scale(1.1);
   background-color: var(--ui-accent);
 }
 
 .about-desk-pin.is-active .about-desk-pin-dot {
   background-color: var(--ui-accent);
-  transform: scale(1.1);
   box-shadow: 0 3px 10px rgb(0 0 0 / 0.24);
 }
 
-/* 热点悬浮/选中名称标签 */
+/* 设备详情卡片与桌面图片使用一致的柔和阴影。 */
 
-.about-desk-pin-label {
-  bottom: calc(100% + 5px);
-  left: 50%;
-  translate: -50% 0;
-  border-style: solid;
-  border-width: 1px;
-  font-weight: 500;
-  opacity: 0%;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  transition-property: opacity,transform;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-  transform: translate(-50%, 3px);
+.about-desk-inspector {
+  box-shadow: var(--ui-shadow-sheet);
 }
-
-.about-desk-pin.is-left .about-desk-pin-label {
-  left: -2px;
-  transform: translate(0, 3px);
-}
-
-.about-desk-pin.is-right .about-desk-pin-label {
-  right: -2px;
-  left: auto;
-  transform: translate(0, 3px);
-}
-
-.about-desk-pin:hover .about-desk-pin-label,
-  .about-desk-pin:focus-visible .about-desk-pin-label,
-  .about-desk-pin.is-active .about-desk-pin-label {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.about-desk-pin.is-left:hover .about-desk-pin-label,
-  .about-desk-pin.is-left:focus-visible .about-desk-pin-label,
-  .about-desk-pin.is-left.is-active .about-desk-pin-label,
-  .about-desk-pin.is-right:hover .about-desk-pin-label,
-  .about-desk-pin.is-right:focus-visible .about-desk-pin-label,
-  .about-desk-pin.is-right.is-active .about-desk-pin-label {
-  transform: translate(0, 0);
-}
-
-/* 右侧开放式设备聚焦详览（无外边框，轻盈聚焦当前选中设备） */
 
 .about-device-media {
   background-color: #fff;
@@ -906,21 +835,19 @@ Scene 1：01 开发 の 设备（交互式研发桌面图 + 选中设备棚拍�
   line-height: 1.78;
 }
 
-/* 切换设备过渡 */
-
-.about-device-swap-enter-active,
-  .about-device-swap-leave-active {
-  transition: opacity 150ms ease, transform 150ms ease;
+/* 所有设备叠放在同一网格中，按最长内容预留高度，切换时卡片不会跳动。 */
+.about-device-spotlight {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease, visibility 150ms ease;
 }
 
-.about-device-swap-enter-from {
-  opacity: 0;
-  transform: translateY(4px);
-}
-
-.about-device-swap-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
+.about-device-spotlight.is-active {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* 底部：极简圆点轮播指示器 + 左右切换箭头 */
@@ -1099,6 +1026,9 @@ Scene 8：联系方式（无卡片纯开放 5 项居中横排，点击即复制�
   }
   .about-scene {
     min-height: auto;
+    /* 手机端跳转章节时为全站顶栏和悬浮目录分别留位，避免挡住标题或头像。 */
+    scroll-margin-top: 52px;
+    padding-top: 4rem;
   }
 }
 

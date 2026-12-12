@@ -1,22 +1,23 @@
 <template>
   <div class="archive-page flex w-full flex-col gap-5 py-1">
+    <h1 class="sr-only">{{ t('nav.archive') }}</h1>
     <section
       v-for="group in yearGroups"
       :key="group.year"
       class="archive-year-group flex flex-col gap-2"
-      :aria-label="`${group.year} 年文章归档`"
+      :aria-label="t('archive.label', { year: group.year })"
     >
       <div class="archive-year-bar flex items-center justify-between gap-2 px-0.5">
         <h2 class="archive-year-pill m-0 inline-flex items-center gap-2 px-3 py-1 text-[12.5px] font-semibold tabular-nums text-ink-secondary rounded-full">
           <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          {{ group.year }} 年
+          {{ t('archive.year', { year: group.year }) }}
         </h2>
-        <span class="archive-year-stats font-mono text-[11.5px] tabular-nums text-ink-muted">{{ group.wordsText }} · {{ group.items.length }} 篇</span>
+        <span class="archive-year-stats font-mono text-[11.5px] tabular-nums text-ink-muted">{{ group.wordsText }} · {{ t('count.articles', group.items.length) }}</span>
       </div>
 
       <ul class="archive-list m-0 flex list-none flex-col gap-1.5 p-0">
-        <li v-for="article in group.items" :key="article.id">
-          <NuxtLink :to="`/library/${article.slug}`" class="archive-row flex w-full items-stretch gap-1.5 no-underline">
+        <li v-for="article in group.items" :key="article.id" v-bind="menuBindings(article)">
+          <NuxtLinkLocale :to="`/library/${article.slug}`" class="archive-row flex w-full items-stretch gap-1.5 no-underline">
             <!-- 左侧独立日期 div -->
             <div class="archive-date-box flex h-8 shrink-0 items-center justify-center px-2 font-mono text-[12px] rounded-lg border font-medium tabular-nums transition-[border-color,background-color,color] duration-150">
               <time :datetime="article.date">{{ article.date }}</time>
@@ -36,10 +37,11 @@
                 <span>{{ article.tags.slice(0, 3).join(' ') }}</span>
               </div>
             </div>
-          </NuxtLink>
+          </NuxtLinkLocale>
         </li>
       </ul>
     </section>
+    <component :is="ArticleMenu" v-if="isLocalEditor" ref="menu" />
   </div>
 </template>
 
@@ -48,12 +50,9 @@ import type { Component } from 'vue'
 import { BookOpen, Code2, Compass, FileText } from 'lucide-vue-next'
 import { articles, type BlogArticle } from '~/utils/articles'
 
-import { siteConfig } from '~/utils/content'
 
-useSeoMeta({
-  title: `归档 · ${siteConfig.name}`,
-  description: siteConfig.pageSeoDescriptions?.archive ?? '按年份时间线快速浏览全部 Markdown 文章。'
-})
+const { t, locale } = useI18n()
+const { isLocalEditor, ArticleMenu, menu, menuBindings } = useLocalArticleMenu()
 
 const categoryIcons: Record<string, Component> = {
   工程实践: Code2,
@@ -66,16 +65,16 @@ function getCategoryIcon(category: string): Component {
 }
 
 function formatYearWords(words: number): string {
-  if (words >= 10000) {
-    return `${(words / 10000).toFixed(2)} 万字`
-  }
-  return `${words.toLocaleString()} 字`
+  const count = new Intl.NumberFormat(locale.value, {
+    notation: words >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 2
+  }).format(words)
+  return t('count.characters', { count })
 }
 
 const yearGroups = computed(() => {
   const map = new Map<string, BlogArticle[]>()
   for (const article of articles) {
-    const year = article.date.slice(0, 4) || '未知'
+    const year = article.date.slice(0, 4) || t('common.unknown')
     if (!map.has(year)) map.set(year, [])
     map.get(year)!.push(article)
   }

@@ -3,7 +3,7 @@
     class="library-fog-overlay absolute inset-px flex flex-col justify-between select-none pointer-events-auto"
     role="dialog"
     aria-modal="true"
-    aria-label="标签蜂巢筛选"
+    :aria-label="t('library.filters')"
     @click="handleBackdropClick"
   >
     <span class="library-fog-aura pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
@@ -13,22 +13,25 @@
       <div class="library-honeycomb-title-wrap flex flex-wrap items-center gap-2.5">
         <span class="library-honeycomb-pill inline-flex items-center gap-2 px-3.5 text-xs text-ink border border-border/90 font-semibold h-8 rounded-full">
           <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          标签蜂巢筛选
+          {{ t('library.filters') }}
         </span>
         <span class="library-fog-match inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] tabular-nums text-ink-secondary">
-          已匹配 <strong class="font-mono text-[12px] font-semibold text-accent-ink">{{ matchedCount }}</strong> / {{ totalCount }} 篇
+          <i18n-t keypath="library.matched" scope="global">
+            <template #matched><strong class="font-mono text-[12px] font-semibold text-accent-ink">{{ matchedCount }}</strong></template>
+            <template #total>{{ totalCount }}</template>
+          </i18n-t>
         </span>
       </div>
 
       <div class="library-honeycomb-controls flex flex-wrap items-center gap-2">
-        <div class="library-sort-switch inline-flex h-8 items-center gap-0.5 rounded-full border border-border/90 p-0.5" role="group" aria-label="排序方式">
+        <div class="library-sort-switch inline-flex h-8 items-center gap-0.5 rounded-full border border-border/90 p-0.5" role="group" :aria-label="t('library.sort')">
           <button
             type="button"
             class="library-sort-btn h-full cursor-pointer rounded-full border-0 px-3 text-[11.5px] font-medium transition-colors duration-150"
             :class="activeSort === 'latest' ? 'bg-accent-soft text-accent-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
             @click="emit('update:sort', 'latest')"
           >
-            按时间
+            {{ t('library.byDate') }}
           </button>
           <button
             type="button"
@@ -36,25 +39,25 @@
             :class="activeSort === 'title' ? 'bg-accent-soft text-accent-ink' : 'bg-transparent text-ink-muted hover:text-ink'"
             @click="emit('update:sort', 'title')"
           >
-            按标题
+            {{ t('library.byTitle') }}
           </button>
         </div>
 
         <button
           type="button"
           class="library-head-action inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border/90 px-3 text-[12px] font-medium text-ink-secondary transition-[border-color,color,background-color] duration-150 hover:border-border-strong hover:text-ink"
-          aria-label="关闭标签蜂巢筛选"
+          :aria-label="t('library.closeFilter')"
           @click="emit('close')"
         >
           <X :size="12.5" aria-hidden="true" />
-          <span>关闭</span>
+          <span>{{ t('common.close') }}</span>
         </button>
       </div>
     </div>
 
     <!-- 居中全幅渐隐六边形标签蜂巢舞台 -->
     <div class="library-honeycomb-stage relative z-10 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
-      <div class="library-honeycomb-hive relative z-10 flex flex-col items-center" role="group" aria-label="标签与分类蜂巢选择器">
+      <div class="library-honeycomb-hive relative z-10 flex flex-col items-center" role="group" :aria-label="t('library.selector')">
         <div
           v-for="(row, rowIdx) in honeycombRows"
           :key="rowIdx"
@@ -128,11 +131,13 @@
         @click="emit('reset')"
       >
         <RotateCcw :size="12.5" aria-hidden="true" />
-        <span>清空筛选</span>
+        <span>{{ t('library.clearFilter') }}</span>
       </button>
 
       <span class="library-fog-hint inline-flex items-center gap-1.5 text-[11.5px] text-ink-muted" aria-hidden="true">
-        点击空白处或按 <kbd class="library-fog-kbd inline-flex h-4.5 items-center rounded border border-dashed border-border-strong/85 px-1.5 font-mono text-[10px] font-medium leading-none text-ink-secondary">Esc</kbd> 返回文库
+        <i18n-t keypath="library.dismiss" scope="global">
+          <template #key><kbd class="library-fog-kbd inline-flex h-4.5 items-center rounded border border-dashed border-border-strong/85 px-1.5 font-mono text-[10px] font-medium leading-none text-ink-secondary">Esc</kbd></template>
+        </i18n-t>
       </span>
     </div>
   </div>
@@ -157,6 +162,8 @@ import {
   X
 } from 'lucide-vue-next'
 import { articles, siteArticleStats } from '~/utils/articles'
+
+const { t, locale } = useI18n()
 
 const props = defineProps<{
   activeCategory: string
@@ -225,12 +232,12 @@ const honeycombRows = computed<FilterHexCell[][]>(() => {
   }
 
   const tagCells: FilterHexCell[] = Array.from(tagCounts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], locale.value))
     .map(([name, count]) => ({
       id: `tag-${name}`,
       kind: 'tag',
       label: name,
-      meta: `${count} 篇`,
+      meta: t('count.articles', count),
       value: name,
       icon: iconMap[name] ?? Hash
     }))
@@ -239,7 +246,7 @@ const honeycombRows = computed<FilterHexCell[][]>(() => {
     id: `cat-${cat.name}`,
     kind: 'category',
     label: cat.name,
-    meta: `分类 · ${cat.count}`,
+    meta: t('library.categoryCount', { count: cat.count }),
     value: cat.name,
     icon: iconMap[cat.name] ?? Tag
   }))
@@ -261,8 +268,8 @@ const honeycombRows = computed<FilterHexCell[][]>(() => {
   grid[2]![6] = {
     id: 'hub-center',
     kind: 'hub',
-    label: '标签蜂巢',
-    meta: selectedCount.value > 0 ? `已选 ${selectedCount.value} 项` : `${siteArticleStats.totalTags} 标签`,
+    label: t('library.honeycomb'),
+    meta: selectedCount.value > 0 ? t('library.selected', { count: selectedCount.value }) : t('count.tags', siteArticleStats.totalTags),
     value: '__hub__',
     icon: Hexagon
   }

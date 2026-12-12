@@ -1,21 +1,9 @@
 const ARTICLE_READS_KEY = 'ker-blog-article-reads'
-const SITE_VISITS_KEY = 'ker-blog-site-visits'
 
-function hashString(input: string): number {
-  let acc = 0
-  for (let i = 0; i < input.length; i++) {
-    acc = (acc * 31 + input.charCodeAt(i)) % 1000003
-  }
-  return acc
-}
-
+// 同一篇文章的预设阅读量保持稳定，浏览器只保存本地新增的阅读次数。
 function getBaseArticleReads(slug: string): number {
   const seed = slug.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
   return 1180 + (seed % 920)
-}
-
-function getBaseSiteVisits(url: string): number {
-  return 68 + (hashString(url) % 240)
 }
 
 function readStoredMap(key: string): Record<string, number> {
@@ -54,13 +42,12 @@ let hydrated = false
 
 export function useContentMetrics() {
   const articleDeltas = useState<Record<string, number>>('ker-article-read-deltas', () => ({}))
-  const siteDeltas = useState<Record<string, number>>('ker-site-visit-deltas', () => ({}))
 
+  // 列表和详情共用增量，首次记录前先恢复本地数据，避免覆盖已有阅读次数。
   function ensureHydrated() {
     if (!import.meta.client || hydrated) return
     hydrated = true
     articleDeltas.value = readStoredMap(ARTICLE_READS_KEY)
-    siteDeltas.value = readStoredMap(SITE_VISITS_KEY)
   }
 
   onMounted(() => {
@@ -82,25 +69,8 @@ export function useContentMetrics() {
     writeStoredMap(ARTICLE_READS_KEY, next)
   }
 
-  function getSiteVisits(url: string): number {
-    return getBaseSiteVisits(url) + (siteDeltas.value[url] ?? 0)
-  }
-
-  function recordSiteVisit(url: string) {
-    if (!url || !import.meta.client) return
-    ensureHydrated()
-    const next = {
-      ...siteDeltas.value,
-      [url]: (siteDeltas.value[url] ?? 0) + 1
-    }
-    siteDeltas.value = next
-    writeStoredMap(SITE_VISITS_KEY, next)
-  }
-
   return {
     getArticleReads,
-    recordArticleRead,
-    getSiteVisits,
-    recordSiteVisit
+    recordArticleRead
   }
 }

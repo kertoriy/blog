@@ -1,4 +1,5 @@
 import { readArticleGalleryBlock, readArticleImageBlock, readArticleImageTextBlock } from './articleImageMarkdown.ts'
+import { parse as parseYaml } from 'yaml'
 
 export interface TocHeading {
   id: string
@@ -15,6 +16,13 @@ export interface ParsedFrontmatter {
   readTime: string
   summary: string
   cover: string
+  lang: string
+  sources: { title: string, url: string }[]
+  seo?: {
+    title?: string
+    description?: string
+    noindex?: boolean
+  }
 }
 
 export interface ParsedMarkdown {
@@ -72,55 +80,91 @@ function slugifyHeading(text: string, index: number): string {
   return cleaned ? `${cleaned}-${index}` : `section-${index}`
 }
 
+function parseSources(value: unknown): ParsedFrontmatter['sources'] {
+  // 只发布作者明确列出的出处。正文里的普通外链不自动当成证据，非法地址也不进入页面或 JSON-LD。
+  if (!Array.isArray(value)) return []
+  const sources = new Map<string, string>()
+  for (const source of value) {
+    if (typeof source?.title !== 'string' || !source.title.trim() || typeof source.url !== 'string') continue
+    const url = URL.parse(source.url)
+    if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) continue
+    sources.set(url.href, source.title.trim())
+  }
+  return Array.from(sources, ([url, title]) => ({ title, url }))
+}
+
 export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: string } {
   const normalized = raw.replace(/\r\n/g, '\n').trimStart()
   const match = normalized.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
 
-  const data: Record<string, string | string[]> = {}
+  const data: Record<string, unknown> = Object.create(null)
   let body = normalized
 
   if (match) {
     const front = match[1] ?? ''
     body = (match[2] ?? '').trim()
 
-    for (const line of front.split('\n')) {
-      const idx = line.indexOf(':')
-      if (idx === -1) continue
-      const key = line.slice(0, idx).trim()
-      const value = line.slice(idx + 1).trim()
-      if (!key) continue
+    // 编辑器使用标准 YAML 转义标题和标签，解析时保留引号、逗号等合法内容。
+    try {
+      const parsed: unknown = parseYaml(front)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) Object.assign(data, parsed)
+    }
+    catch {
+      // 旧文件的 Frontmatter 格式不完整时沿用宽松解析，避免影响已有文章。
+      for (const line of front.split('\n')) {
+        // 嵌套的 seo.title 不能在解析失败时覆盖文章标题。
+        if (/^\s/.test(line)) continue
+        const idx = line.indexOf(':')
+        if (idx === -1) continue
+        const key = line.slice(0, idx).trim()
+        const value = line.slice(idx + 1).trim()
+        if (!key) continue
 
-      if (value.startsWith('[') && value.endsWith(']')) {
-        data[key] = value
-          .slice(1, -1)
-          .split(',')
-          .map(item => item.trim().replace(/^['"]|['"]$/g, ''))
-          .filter(Boolean)
-      }
-      else {
-        data[key] = value.replace(/^['"]|['"]$/g, '')
+        if (value.startsWith('[') && value.endsWith(']')) {
+          data[key] = value
+            .slice(1, -1)
+            .split(',')
+            .map(item => item.trim().replace(/^['"]|['"]$/g, ''))
+            .filter(Boolean)
+        }
+        else {
+          data[key] = value.replace(/^['"]|['"]$/g, '')
+        }
       }
     }
   }
 
+  // 只读取公开字段，禁止把整个 Frontmatter 展开到页面头部。仅布尔值 true 关闭索引。
+  const seo = data.seo && typeof data.seo === 'object' && !Array.isArray(data.seo)
+    ? data.seo as Record<string, unknown> : undefined
   const meta: ParsedFrontmatter = {
     title: typeof data.title === 'string' ? data.title : '未命名文章',
     slug: typeof data.slug === 'string' ? data.slug : 'untitled',
     date: typeof data.date === 'string' ? data.date : '',
     category: typeof data.category === 'string' ? data.category : '随笔',
-    tags: Array.isArray(data.tags) ? data.tags : [],
-    readTime: typeof data.readTime === 'string' ? data.readTime : '5 min',
+    tags: Array.isArray(data.tags) ? data.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+    // 未手动指定时留空，让阅读页与本地草稿按各自的正文字数估算阅读时长。
+    readTime: typeof data.readTime === 'string' ? data.readTime : '',
     summary: typeof data.summary === 'string' ? data.summary : '',
-    cover: typeof data.cover === 'string' ? data.cover : ''
+    cover: typeof data.cover === 'string' ? data.cover : '',
+    // 文章在中英文界面共用同一份正文。未标注语言的旧稿按站点默认中文处理。
+    lang: typeof data.lang === 'string' && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(data.lang) ? data.lang : 'zh-CN',
+    sources: parseSources(data.sources),
+    seo: seo ? {
+      title: typeof seo.title === 'string' ? seo.title.trim() || undefined : undefined,
+      description: typeof seo.description === 'string' ? seo.description.trim() || undefined : undefined,
+      noindex: seo.noindex === true
+    } : undefined
   }
 
   return { meta, body }
 }
 
-export function renderMarkdown(markdown: string, options: { preserveLineBreaks?: boolean } = {}): { html: string, headings: TocHeading[] } {
+export function renderMarkdown(markdown: string, options: { preserveLineBreaks?: boolean, belowTitle?: boolean } = {}): { html: string, headings: TocHeading[] } {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   const blocks: string[] = []
   const headings: TocHeading[] = []
+  const codeFence = /^```(\w*)\s*$/
 
   let i = 0
   let headingIdx = 0
@@ -133,8 +177,8 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       continue
     }
 
-    // Fenced code block
-    const fence = line.match(/^```(\w*)\s*$/)
+    // 原文预览中围栏可能还没写完。段落中断与代码块识别必须一致，否则游标会卡在同一行。
+    const fence = line.match(codeFence)
     if (fence) {
       const lang = fence[1] || 'text'
       const codeLines: string[] = []
@@ -213,7 +257,9 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       headingIdx++
       const id = slugifyHeading(rawText, headingIdx)
       headings.push({ id, text: rawText, level })
-      blocks.push(`<h${level} id="${id}" class="md-h${level}">${renderInline(rawText)}</h${level}>`)
+      // 页面标题独占 H1。只调整 HTML 标签，保留编辑器层级、目录锚点和原有的视觉样式。
+      const tag = options.belowTitle ? Math.min(6, level + 1) : level
+      blocks.push(`<h${tag} id="${id}" class="md-h${level}">${renderInline(rawText)}</h${tag}>`)
       i++
       continue
     }
@@ -256,7 +302,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
     while (
       i < lines.length
       && (lines[i] ?? '').trim()
-      && !(lines[i] ?? '').startsWith('```')
+      && !codeFence.test(lines[i] ?? '')
       && !(lines[i] ?? '').startsWith('>')
       && !/^(#{1,6})[ \t]+\S/.test(lines[i] ?? '')
       && !/^[-*]\s+/.test(lines[i] ?? '')
@@ -290,6 +336,6 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
 
 export function parseMarkdownDocument(raw: string): ParsedMarkdown {
   const { meta, body } = parseFrontmatter(raw)
-  const { html, headings } = renderMarkdown(body)
+  const { html, headings } = renderMarkdown(body, { belowTitle: true })
   return { meta, body, html, headings }
 }

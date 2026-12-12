@@ -2,23 +2,23 @@
   <div class="blog-sidebar min-w-0" :class="{ 'is-collapsed': isCollapsed }">
     <!-- 精致单行侧栏品牌头 -->
     <div class="blog-rail-header flex items-center">
-      <NuxtLink
+      <NuxtLinkLocale
         to="/"
         class="blog-brand inline-flex items-center min-w-0"
-        :title="isCollapsed ? `${siteConfig.brand} · 首页` : undefined"
-        :aria-label="`${siteConfig.brand} 首页`"
+        :title="isCollapsed ? t('shell.home', { brand: siteConfig.brand }) : undefined"
+        :aria-label="t('shell.home', { brand: siteConfig.brand })"
         @click="$emit('navigate')"
       >
         <img :src="logoSrc" :alt="`${siteConfig.brand} Logo`" class="blog-brand-logo block w-7.5 h-7.5 rounded-[9px]" width="30" height="30">
         <span class="blog-brand-name text-[14.5px] whitespace-nowrap overflow-hidden">{{ siteConfig.brand }}</span>
-      </NuxtLink>
+      </NuxtLinkLocale>
 
       <button
         v-if="!mobile"
         type="button"
         class="blog-icon-btn blog-collapse-btn place-items-center rounded-[9px] cursor-pointer"
-        :title="isCollapsed ? '展开侧栏' : '收起侧栏'"
-        :aria-label="isCollapsed ? '展开侧栏' : '收起侧栏'"
+        :title="isCollapsed ? t('shell.expand') : t('shell.collapse')"
+        :aria-label="isCollapsed ? t('shell.expand') : t('shell.collapse')"
         @click="isCollapsed ? $emit('expand') : $emit('collapse')"
       >
         <PanelLeftOpen v-if="isCollapsed" :size="15" :stroke-width="1.75" aria-hidden="true" />
@@ -28,7 +28,7 @@
         v-else
         type="button"
         class="blog-icon-btn place-items-center rounded-[9px] cursor-pointer"
-        aria-label="关闭站点导航"
+        :aria-label="t('shell.close')"
         autofocus
         @click="$emit('close')"
       >
@@ -36,8 +36,8 @@
       </button>
     </div>
 
-    <nav class="blog-nav-group grid" aria-label="站点导航">
-      <NuxtLink
+    <nav class="blog-nav-group grid" :aria-label="t('shell.navigation')">
+      <NuxtLinkLocale
         v-for="item in navItems"
         :key="item.to"
         :to="item.to"
@@ -56,12 +56,14 @@
           <span class="blog-nav-label text-[12.5px] whitespace-nowrap overflow-hidden">{{ item.label }}</span>
           <span class="blog-nav-divider block w-full" aria-hidden="true" />
           <span class="blog-nav-sub inline-flex items-center gap-1.25 text-[10px] whitespace-nowrap overflow-hidden tabular-nums">
-            <span>{{ item.sub }}</span>
-            <span class="blog-nav-sub-sep w-px h-2" aria-hidden="true" />
+            <template v-if="locale !== 'en-US'">
+              <span lang="en-US">{{ item.sub }}</span>
+              <span class="blog-nav-sub-sep w-px h-2" aria-hidden="true" />
+            </template>
             <span>{{ item.meta }}</span>
           </span>
         </span>
-      </NuxtLink>
+      </NuxtLinkLocale>
     </nav>
 
     <div class="blog-sidebar-footer grid">
@@ -70,8 +72,8 @@
         v-if="isCollapsed"
         type="button"
         class="blog-theme-compact inline-grid place-items-center w-7.5 h-7.5 rounded-full cursor-pointer"
-        :title="props.theme === 'dark' ? '切换至亮色模式' : '切换至暗色模式'"
-        :aria-label="props.theme === 'dark' ? '切换至亮色模式' : '切换至暗色模式'"
+        :title="props.theme === 'dark' ? t('shell.switchLight') : t('shell.switchDark')"
+        :aria-label="props.theme === 'dark' ? t('shell.switchLight') : t('shell.switchDark')"
         @click="toggleThemeQuick"
       >
         <Sun v-if="props.theme === 'light'" :size="13.5" :stroke-width="1.85" aria-hidden="true" />
@@ -79,7 +81,7 @@
       </button>
 
       <!-- 展开时展示紧凑双段式亮/暗色开关 -->
-      <div v-else class="blog-theme-segmented relative grid h-7.5 rounded-full" role="group" aria-label="亮色暗色模式切换">
+      <div v-else class="blog-theme-segmented relative grid h-7.5 rounded-full" role="group" :aria-label="t('shell.theme')">
         <span
           class="blog-theme-thumb absolute rounded-full pointer-events-none"
           :class="{ 'is-dark': props.theme === 'dark' }"
@@ -93,7 +95,7 @@
           @click="$emit('set-theme', 'light')"
         >
           <Sun :size="12" :stroke-width="1.85" aria-hidden="true" />
-          <span>亮色</span>
+          <span>{{ t('shell.light') }}</span>
         </button>
         <button
           type="button"
@@ -103,7 +105,7 @@
           @click="$emit('set-theme', 'dark')"
         >
           <Moon :size="12" :stroke-width="1.85" aria-hidden="true" />
-          <span>暗色</span>
+          <span>{{ t('shell.dark') }}</span>
         </button>
       </div>
 
@@ -128,7 +130,6 @@
 import {
   Archive,
   BookOpen,
-  CalendarCheck2,
   Compass,
   Feather,
   HeartHandshake,
@@ -138,16 +139,19 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
-  Trash2,
   X
 } from 'lucide-vue-next'
 import type { BlogTheme } from '~/composables/useTheme'
-import { friends, notes, siteConfig, siteLinks } from '~/utils/content'
+import { notes } from '~/utils/content'
 import { articles } from '~/utils/articles'
+
+const { t, locale } = useI18n()
+const { siteConfig, siteLinks, friends } = useBlogContent()
 
 const props = defineProps<{ theme: BlogTheme, mobile?: boolean, collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [], close: [], collapse: [], expand: [], 'set-theme': [theme: BlogTheme] }>()
 
+const localePath = useLocalePath()
 const route = useRoute()
 const baseURL = useRuntimeConfig().app.baseURL
 const logoSrc = `${baseURL}logo.svg`
@@ -158,22 +162,19 @@ function toggleThemeQuick() {
   emit('set-theme', props.theme === 'dark' ? 'light' : 'dark')
 }
 
-const latestYear = articles[0]?.date.slice(0, 4) ?? '2026'
-
-const navItems = [
-  { label: '首页', sub: 'Home', meta: '概览', to: '/', icon: House },
-  { label: '文库', sub: 'Library', meta: `${articles.length} 篇`, to: '/library', icon: BookOpen },
-  { label: '碎碎念', sub: 'Moments', meta: `${notes.length} 条`, to: '/notes', icon: NotebookPen },
-  { label: '归档', sub: 'Archive', meta: latestYear, to: '/archive', icon: Archive },
-  { label: '常用网站', sub: 'Sites', meta: `${siteLinks.length} 项`, to: '/sites', icon: Compass },
-  { label: '友链', sub: 'Friends', meta: `${friends.length} 位`, to: '/friends', icon: HeartHandshake },
-  { label: '作息打卡', sub: 'Routine', meta: '日常', to: '/routine', icon: CalendarCheck2 },
-  { label: '赛博情绪垃圾桶', sub: 'Mood', meta: '宣泄', to: '/trash', icon: Trash2 },
-  { label: '关于', sub: 'About', meta: '简介', to: '/about', icon: Feather }
-]
+const navItems = computed(() => [
+  { label: t('nav.home'), sub: 'Home', meta: t('nav.overview'), to: '/', icon: House },
+  { label: t('nav.library'), sub: 'Library', meta: t('count.articles', articles.length), to: '/library', icon: BookOpen },
+  { label: t('nav.archive'), sub: 'Archive', meta: articles[0]?.date.slice(0, 4) ?? '2026', to: '/archive', icon: Archive },
+  { label: t('nav.notes'), sub: 'Moments', meta: t('count.notes', notes.length), to: '/notes', icon: NotebookPen },
+  { label: t('nav.sites'), sub: 'Sites', meta: t('count.sites', siteLinks.value.length), to: '/sites', icon: Compass },
+  { label: t('nav.friends'), sub: 'Friends', meta: t('count.friends', friends.value.length), to: '/friends', icon: HeartHandshake },
+  { label: t('nav.about'), sub: 'About', meta: t('nav.profile'), to: '/about', icon: Feather }
+])
 
 function isActive(path: string) {
-  return route.path === path || (path !== '/' && route.path.startsWith(`${path}/`))
+  const localized = localePath(path)
+  return route.path.replace(/\/+$/, '') === localized.replace(/\/+$/, '') || (path !== '/' && route.path.startsWith(`${localized}/`))
 }
 </script>
 

@@ -7,12 +7,14 @@
     "article": "/library/{slug}",
     "notes": "/notes",
     "pages": {
-      "config/site.md": "/",
-      "config/sites.md": "/sites",
-      "config/friends.md": "/friends",
-      "config/about.md": "/about",
-      "config/routine.md": "/routine",
-      "config/trash.md": "/trash"
+      "config/site/zh-CN.yaml": "/",
+      "config/site/en-US.yaml": "/en-US",
+      "config/sites/zh-CN.yaml": "/sites",
+      "config/sites/en-US.yaml": "/en-US/sites",
+      "config/friends/zh-CN.yaml": "/friends",
+      "config/friends/en-US.yaml": "/en-US/friends",
+      "config/about/zh-CN.yaml": "/about",
+      "config/about/en-US.yaml": "/en-US/about"
     }
   }
 }
