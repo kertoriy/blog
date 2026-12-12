@@ -6,7 +6,7 @@
           <time class="feed-date-pill" :datetime="note.date">{{ note.date }}</time>
         </div>
 
-        <article class="chat-bubble relative w-full overflow-hidden text-left rounded-2xl border border-dashed transition-[border-color,background-color,box-shadow] duration-200 ease-out px-5 py-4.5 @max-[600px]/blog-content:px-4 @max-[600px]/blog-content:py-3.5" :class="tagToneClass[note.tag]">
+        <article class="chat-bubble relative w-full overflow-hidden text-left rounded-2xl border border-dashed transition-[border-color,background-color,box-shadow] duration-200 ease-out px-5 py-4.5 @max-[600px]/blog-content:px-4 @max-[600px]/blog-content:py-3.5" :style="{ '--tag-tint': noteTagColors[note.tag] }">
           <!-- 标签低透明大字背景水印（呼应首页/关于页水印语言） -->
           <span class="chat-tag-watermark pointer-events-none absolute right-4 bottom-2 z-0 select-none font-sans text-[clamp(38px,5.2cqi,54px)] font-extrabold leading-none tracking-[0.04em] whitespace-nowrap transition-opacity duration-200" aria-hidden="true">
             <span class="chat-tag-watermark-hash mr-0.5 text-[0.74em] font-bold opacity-75">#</span>{{ t('notes.tags.' + note.tag) }}
@@ -29,12 +29,14 @@
 </template>
 
 <script setup lang="ts">
-import type { NoteItem, NoteTag } from '~/utils/content'
+import type { NoteItem } from '~/utils/content'
 import { renderMarkdown } from '~/utils/markdown'
+import { noteTagColors } from '~/utils/noteTagColors'
 
 const { t } = useI18n()
 
-const props = defineProps<{ items: NoteItem[]; filter: string }>()
+const props = defineProps<{ items: NoteItem[], filter: string }>()
+const renderBody = (body: string) => renderMarkdown(body, { preserveLineBreaks: true, belowTitle: true }).html
 const pageSize = 5
 const bodies = import.meta.glob<string[]>('../content/notes/*.yaml', { query: '?note-body', import: 'default' })
 
@@ -44,12 +46,13 @@ function readBatch(start: number) {
     const month = note.date.slice(0, 7)
     const monthBodies = await bodies[`../content/notes/${month}.yaml`]!()
     const body = monthBodies[note.offset]!
-    return { ...note, html: renderMarkdown(body, { preserveLineBreaks: true, belowTitle: true }).html }
+    return { ...note, html: renderBody(body) }
   }))
 }
 
 const { data: first, status, refresh } = useAsyncData(`notes-feed-${props.filter}`, () => readBatch(0))
 const following = shallowRef<Awaited<ReturnType<typeof readBatch>>>([])
+// 阅读和分栏编辑都从同一份已保存的正文读取，切换模式保留已加载的批次。
 const loaded = computed(() => [...(first.value ?? []), ...following.value])
 const hasMore = computed(() => loaded.value.length < props.items.length)
 const loading = ref(false)
@@ -80,13 +83,6 @@ watch(sentinel, (target, _, onCleanup) => {
   observer.observe(target)
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
-
-const tagToneClass: Record<NoteTag, string> = {
-  随想: 'is-tag-thought',
-  折腾: 'is-tag-tinker',
-  灵感: 'is-tag-idea',
-  日常: 'is-tag-daily'
-}
 </script>
 
 <style>
@@ -105,38 +101,10 @@ const tagToneClass: Record<NoteTag, string> = {
   background-position: 8px 8px, center;
 }
 
-.chat-bubble.is-tag-thought {
-  --tag-tint: var(--ui-accent);
-}
-
-.chat-bubble.is-tag-tinker {
-  --tag-tint: #2563eb;
-}
-
-.chat-bubble.is-tag-idea {
-  --tag-tint: #d97706;
-}
-
-.chat-bubble.is-tag-daily {
-  --tag-tint: #059669;
-}
-
 :root[data-theme="dark"] .chat-bubble {
   background-color: color-mix(in srgb, var(--ui-surface-subtle) 62%, var(--ui-canvas));
   background-image: radial-gradient(color-mix(in srgb, var(--ui-ink) 6%, transparent) 1px, transparent 1px),
       radial-gradient(circle at 96% 96%, color-mix(in srgb, var(--tag-tint) 11%, transparent) 0%, transparent 58%);
-}
-
-:root[data-theme="dark"] .chat-bubble.is-tag-tinker {
-  --tag-tint: #60a5fa;
-}
-
-:root[data-theme="dark"] .chat-bubble.is-tag-idea {
-  --tag-tint: #fbbf24;
-}
-
-:root[data-theme="dark"] .chat-bubble.is-tag-daily {
-  --tag-tint: #34d399;
 }
 
 .chat-entry:hover .chat-bubble {

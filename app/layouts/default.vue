@@ -40,7 +40,6 @@
         </div>
 
         <div class="blog-topbar-right flex items-center gap-1.5">
-          <ArticleReadActions v-if="readingSlug" :key="route.path" :slug="readingSlug" />
           <SwitchLocalePathLink
             v-if="nextLocale"
             :locale="nextLocale.code"
@@ -109,6 +108,9 @@
         <ArrowUp :size="15.5" :stroke-width="1.9" class="blog-top-arrow relative z-1" aria-hidden="true" />
       </button>
 
+      <!-- 常驻宿主先于正文挂载，阅读筛选可在宽窄屏间移动，并保留同一个页面实例。 -->
+      <div id="blog-reading-rail" class="contents" />
+
       <!-- 独立 Content 卡片（隐藏原生滚动条，由右侧外置轨道 1:1 映射） -->
       <div
         ref="sheet"
@@ -173,7 +175,6 @@
 
 <script setup lang="ts">
 import { ArrowUp, Gauge, Languages, MemoryStick, PanelLeftOpen } from 'lucide-vue-next'
-import ArticleReadActions from '~/components/ArticleReadActions.vue'
 import { articles } from '~/utils/articles'
 import { sheetScrollKey } from '~/utils/sheetScroll'
 
@@ -188,7 +189,7 @@ const nextLocale = computed(() => {
 })
 const { siteConfig } = useBlogContent()
 const route = useRoute()
-// 顶栏按文章路径切换操作。章节锚点只改变阅读位置，保留进入文章时的返回目标。
+// 手机阅读时缩短面包屑，为文章标题留出空间。
 const readingSlug = computed(() => routeBaseName(route) === 'library-slug' ? String(route.params.slug) : '')
 const router = useRouter()
 const { theme, setTheme } = useTheme()
@@ -257,7 +258,7 @@ const fillStyle = computed(() => ({
   height: `${canScroll.value ? Math.round(thumbOffset.value + thumbHeight.value * 0.5) : 0}px`
 }))
 
-// 阅读时滚动整张卡片，编辑时只滚动正文。进度、拖动和回顶始终使用同一个目标。
+// 文章和编辑器使用各自的滚动区，其他页面滚动整张内容卡片。
 let innerScroller: HTMLElement | null = null
 function scrollTarget() {
   return innerScroller ?? sheet.value
@@ -267,9 +268,10 @@ provide(sheetScrollKey, (viewport, content) => {
   isDragging.value = false
   innerScroller = viewport
   viewport.addEventListener('scroll', syncScrollbar, { passive: true })
-  // 编辑区高度固定，增删行和自动折行只会改变内部文档的高度。
-  resizeObserver?.observe(viewport)
-  resizeObserver?.observe(content)
+  // 首屏正文可能先于布局挂载；同时观察卡片和内容，折行或图片加载后也能更新进度。
+  resizeObserver ??= new ResizeObserver(syncScrollbar)
+  resizeObserver.observe(viewport)
+  resizeObserver.observe(content)
   syncScrollbar()
   return () => {
     viewport.removeEventListener('scroll', syncScrollbar)
@@ -459,7 +461,7 @@ onMounted(() => {
     finishContentLoading()
   })
 
-  resizeObserver = new ResizeObserver(syncScrollbar)
+  resizeObserver ??= new ResizeObserver(syncScrollbar)
   if (sheet.value) resizeObserver.observe(sheet.value)
   if (contentEl.value) resizeObserver.observe(contentEl.value)
   if (scrollTrack.value) resizeObserver.observe(scrollTrack.value)
@@ -546,6 +548,7 @@ onBeforeUnmount(() => {
 /* 右侧 2×2 独立圆角卡片网格：Header + 回到顶部 / Content + 外置 1:1 滚动条 */
 
 .blog-workspace {
+  --source-width: clamp(24rem, 36%, 36rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   grid-template-rows: 44px minmax(0, 1fr);

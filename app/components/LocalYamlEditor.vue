@@ -1,5 +1,5 @@
 <template>
-  <div ref="host" class="local-yaml min-h-0 min-w-0 flex-1" :class="{ 'opacity-70': readonly }" />
+  <div ref="host" class="local-yaml min-h-0 min-w-0 flex-1" :class="{ 'opacity-70': readonly, 'uses-rail': useRail }" />
 </template>
 
 <script setup lang="ts">
@@ -13,10 +13,9 @@ import { tags } from '@lezer/highlight'
 import { parseDocument, Schema } from 'yaml'
 import { sheetScrollKey } from '~/utils/sheetScroll'
 
-const props = defineProps<{ filename: string, initialSource: string, startAtEnd: boolean, readonly: boolean }>()
+const props = defineProps<{ filename: string, initialSource: string, startAtEnd: boolean, readonly: boolean, useRail: boolean }>()
 const emit = defineEmits<{
   change: [source: string]
-  caret: [position: { line: number, column: number }]
 }>()
 const { t, te } = useI18n()
 const host = useTemplateRef<HTMLDivElement>('host')
@@ -100,16 +99,17 @@ function permissions() {
   return [EditorState.readOnly.of(props.readonly), EditorView.editable.of(!props.readonly)]
 }
 function display() {
-  return narrow.matches ? EditorView.lineWrapping : [lineNumbers(), highlightActiveLineGutter()]
+  // 右栏宽度有限，长链接和多段正文只做视觉折行，不改变 YAML 缩进或原文。
+  return narrow.matches ? [] : [lineNumbers(), highlightActiveLineGutter()]
 }
 function syncLayout() {
   editor?.dispatch({ effects: layout.reconfigure(display()) })
 }
 watch(() => props.readonly, () => editor?.dispatch({ effects: access.reconfigure(permissions()) }))
 
-// 直接绑定 CodeMirror 的滚动容器，保留原生选区、光标跟随和行号同步。
+// 并排时外置轨道跟随左侧页面，只有独占内容区时才让编辑器接管。
 function bindScroll() {
-  if (editor && !releaseScroll) releaseScroll = attachScroll?.(editor.scrollDOM, editor.contentDOM)
+  if (props.useRail && editor && !releaseScroll) releaseScroll = attachScroll?.(editor.scrollDOM, editor.contentDOM)
 }
 function unbindScroll() {
   releaseScroll?.()
@@ -117,6 +117,7 @@ function unbindScroll() {
 }
 onActivated(bindScroll)
 onDeactivated(unbindScroll)
+watch(() => props.useRail, enabled => enabled ? bindScroll() : unbindScroll(), { flush: 'post' })
 
 onMounted(() => {
   narrow = window.matchMedia('(max-width: 40rem)')
@@ -129,7 +130,7 @@ onMounted(() => {
     extensions: [
       // 将常量标记放在通用值样式的内层，保证布尔值等使用自己的颜色。
       yaml(), syntaxHighlighting(colors), Prec.highest(literals), history(), highlightActiveLine(),
-      indentUnit.of('  '), nestedIndent, indentOnInput(),
+      indentUnit.of('  '), nestedIndent, indentOnInput(), EditorView.lineWrapping,
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...lintKeymap]),
       access.of(permissions()), layout.of(display()),
       EditorView.contentAttributes.of({ 'aria-label': props.filename, tabindex: '0' }),
@@ -137,15 +138,14 @@ onMounted(() => {
         Diagnostics: t('pageSource.diagnostics'), 'No diagnostics': t('pageSource.noIssues'), close: t('common.close')
       }),
       linter(view => diagnostics(view.state.doc), { delay: 300, autoPanel: true }),
-      EditorView.updateListener.of(({ state, docChanged, selectionSet }) => {
+      EditorView.updateListener.of(({ state, docChanged }) => {
         if (docChanged) emit('change', state.doc.toString())
-        if (docChanged || selectionSet) emit('caret', position(state.doc, state.selection.main.head))
       })
     ]
   })
-  emit('caret', position(editor.state.doc, anchor))
   bindScroll()
-  editor.focus()
+  // 编辑器异步加载期间用户可能已经展开月份下拉框，不能抢走选择器的键盘焦点。
+  if (!props.readonly) editor.focus()
   narrow.addEventListener('change', syncLayout)
 })
 
@@ -185,7 +185,7 @@ async function format() {
   view.focus()
 }
 
-defineExpose({ format })
+defineExpose({ format, focus: () => editor?.focus() })
 </script>
 
 <style>
@@ -195,16 +195,12 @@ defineExpose({ format })
 }
 .local-yaml .cm-scroller {
   font: inherit;
+  overscroll-behavior: contain;
 }
-/* 桌面用外置轨道，支持分轴样式的浏览器保留长行的横向滚动条。手机仍用原生滚动。 */
+/* 分栏和手机均保留编辑器自身的滚动条。 */
 @media (width >= 52rem) {
-  .local-yaml .cm-scroller::-webkit-scrollbar {
-    width: 0;
-  }
-  @supports not selector(::-webkit-scrollbar) {
-    .local-yaml .cm-scroller {
-      scrollbar-width: none;
-    }
+  .local-yaml.uses-rail .cm-scroller {
+    scrollbar-width: none;
   }
 }
 .local-yaml .cm-content {

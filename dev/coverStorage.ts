@@ -41,7 +41,7 @@ function authorization(id: string, key: string, path: string, headers: Record<st
   return `q-sign-algorithm=sha1&q-ak=${id}&q-sign-time=${time}&q-key-time=${time}&q-header-list=${names.join(';')}&q-url-param-list=&q-signature=${signature}`
 }
 
-export async function uploadCover(bytes: Buffer, folder: string, signal: AbortSignal) {
+export async function uploadCover(bytes: Buffer, folder: string, signal: AbortSignal, usage: 'cover' | 'body' = 'cover') {
   const config = cosConfig()
   if (!config) throw createError({ statusCode: 503, message: '请检查本地 COS 配置' })
   const format = coverFormat(bytes)
@@ -68,11 +68,13 @@ export async function uploadCover(bytes: Buffer, folder: string, signal: AbortSi
     throw createError({ statusCode: 502, message: 'COS 上传失败，请检查网络、地域和写入权限' })
   }
 
-  // COS 已保存原图。预览生成失败仍返回可用地址，避免作者重复上传同一张图。
-  try {
-    await writeCoverPreviews(`https://${host}${path}`, bytes)
-  } catch {
-    console.warn('[文章封面] 本地预览生成失败，阅读时将使用原图')
+  // 正文图片直接引用 COS 地址，只有封面需要在仓库生成文库和头图的预览文件。
+  if (usage === 'cover') {
+    try {
+      await writeCoverPreviews(`https://${host}${path}`, bytes)
+    } catch {
+      console.warn('[文章封面] 本地预览生成失败，阅读时将使用原图')
+    }
   }
   return { url: origin + path }
 }

@@ -20,7 +20,7 @@ export function imageConfig() {
   const url = new URL(base)
   if (url.username || url.password || url.search || url.hash) return
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return
-  return { endpoint: base.replace(/\/+$/, '') + '/images/generations', key, model }
+  return { base: base.replace(/\/+$/, ''), key, model }
 }
 
 const maxEncoded = 4 * Math.ceil(coverMaxBytes / 3)
@@ -31,7 +31,7 @@ const state = generationRequest.extend({ image: z.instanceof(Buffer).optional() 
 const graph = new StateGraph(state)
   .addNode('generate', async ({ prompt, size, model }, { signal }) => {
     const config = imageConfig()!
-    const response = await fetch(config.endpoint, {
+    const response = await fetch(config.base + '/images/generations', {
       method: 'POST', signal, redirect: 'error',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.key}` },
       body: JSON.stringify({ model: model || config.model, prompt, size, n: 1 })

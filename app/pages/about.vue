@@ -1,35 +1,47 @@
 <template>
-  <div ref="aboutPageRef" class="about-page relative flex w-full flex-col">
-    <!-- 目录与编辑入口共享悬浮栏，点击左侧入口仍按目录外部点击处理。 -->
-    <PageToolbar source-page="about" overlay>
-      <div ref="tocWrapRef" class="ml-auto flex min-w-0 justify-end" :aria-label="t('about.toc')">
-        <button
-          type="button"
-          class="about-toc-trigger ui-floating-btn min-w-0 shrink gap-2 px-3.5"
-          :class="{ 'is-open': tocOpen }"
-          :aria-expanded="tocOpen"
-          aria-controls="about-toc-menu"
-          @click="tocOpen = !tocOpen"
-        >
-          <i class="about-toc-dot size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          <span class="about-toc-current truncate font-semibold text-ink">{{ activeChapter.text }}</span>
-          <span class="about-toc-sep h-3 w-px bg-border-strong/75" aria-hidden="true" />
-          <List :size="13.5" :stroke-width="1.9" aria-hidden="true" />
-          <span>{{ t('common.toc') }}</span>
-        </button>
-
-        <Transition name="about-toc-fade">
-          <nav
-            v-if="tocOpen"
-            id="about-toc-menu"
-            class="about-toc-popover pointer-events-auto absolute top-full right-5 z-40 w-60 max-w-[calc(100%_-_2.5rem)] max-h-[min(30rem,calc(100dvh_-_8rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md max-[52rem]:right-3"
-            :aria-label="t('about.jump')"
+  <div ref="aboutPageRef" class="about-page relative isolate flex w-full flex-col">
+    <!-- 目录随工作区宽度切换形态，编辑器只挂载一次，缩放窗口时保留草稿与光标。 -->
+    <ReadingRail v-slot="{ wide }" :label="t('about.toc')" overlay>
+      <div :class="wide ? 'flex h-full min-h-0 flex-col gap-4' : 'page-filter-toolbar relative flex items-center justify-between gap-2 px-5 pt-5.5 max-[52rem]:px-3 max-[52rem]:pt-3.5'">
+        <div v-if="!wide" ref="tocWrapRef" class="flex min-w-0">
+          <button
+            type="button"
+            class="about-toc-trigger ui-floating-btn min-w-0 shrink gap-2 px-3.5"
+            :class="{ 'is-open': tocOpen }"
+            :aria-expanded="tocOpen"
+            aria-controls="about-toc-menu"
+            @click="tocOpen = !tocOpen"
           >
-            <TocList :items="aboutChapters" :active-id="activeChapterId" :expanded-id="activeChapterId" @select="jumpToChapter" />
-          </nav>
-        </Transition>
+            <ListTree :size="15" class="shrink-0 text-accent-ink" aria-hidden="true" />
+            <span>{{ t('common.toc') }}</span>
+            <span class="h-3 w-px shrink-0 bg-border-strong/75" aria-hidden="true" />
+            <span class="truncate font-semibold text-ink">{{ activeChapter.text }}</span>
+          </button>
+          <Transition name="about-toc-fade">
+            <nav
+              v-if="tocOpen"
+              id="about-toc-menu"
+              class="pointer-events-auto absolute top-full left-5 z-40 mt-2 w-60 max-w-[calc(100%_-_2.5rem)] max-h-[min(30rem,calc(100dvh_-_8rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md max-[52rem]:left-3"
+              :aria-label="t('about.jump')"
+            >
+              <TocList :items="aboutChapters" :active-id="activeChapterId" :expanded-id="activeChapterId" @select="jumpToChapter" />
+            </nav>
+          </Transition>
+        </div>
+        <DevOnly>
+          <LocalSourceEditor v-if="canEditSource" page="about" />
+        </DevOnly>
+        <nav v-if="wide" class="flex min-h-0 flex-col rounded-2xl border border-border bg-(--ui-bar-bg) px-2 py-4" :aria-label="t('about.jump')">
+          <div class="mb-3 flex shrink-0 items-center gap-2 px-2 text-sm font-semibold text-ink">
+            <ListTree :size="16" class="text-accent-ink" aria-hidden="true" />
+            {{ t('about.toc') }}
+          </div>
+          <div ref="chapterList" class="min-h-0 overflow-y-auto overscroll-contain">
+            <TocList :items="aboutChapters" :active-id="activeChapterId" :expanded-id="activeChapterId" highlight="text" @select="jumpToChapter" />
+          </div>
+        </nav>
       </div>
-    </PageToolbar>
+    </ReadingRail>
 
     <!-- Scene 0：关于页沉浸开场（去背景图，自上而下居中对称排布） -->
     <section id="about-intro" class="about-scene about-scene-intro relative flex w-full flex-col justify-center overflow-x-clip max-[52rem]:gap-6 px-7 py-7 sm:px-10 sm:py-8 max-[52rem]:px-4 max-[52rem]:py-9" :aria-label="t('about.author')">
@@ -452,7 +464,7 @@ import {
   Headphones,
   Keyboard,
   Laptop,
-  List,
+  ListTree,
   Mail,
   MessageCircle,
   Mic,
@@ -465,12 +477,15 @@ import {
 import { resolveSiteHeroImage } from '~/utils/content'
 
 const { t } = useI18n()
+const canEditSource = useLocalArticleAccess()
+// 正文和目录始终读取当前站点语言的已保存配置，切换源码文件仅影响编辑器。
 const { siteConfig, siteGitHubLink, about } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
 
 const aboutPageRef = ref<HTMLElement | null>(null)
 const tocWrapRef = ref<HTMLElement | null>(null)
+const chapterList = useTemplateRef<HTMLElement>('chapterList')
 const tocOpen = ref(false)
 const activeChapterId = ref('about-intro')
 
@@ -498,6 +513,17 @@ const activeChapter = computed(() =>
   aboutChapters.value.find(item => item.id === activeChapterId.value) ?? aboutChapters.value[0]!
 )
 
+// 等子目录展开后再校正右栏滚动位置。只移动目录，避免打断正文正在进行的平滑跳转。
+watch([chapterList, activeChapterId], ([list]) => {
+  if (!list) return
+  tocOpen.value = false
+  const row = list.querySelector('[aria-current="location"]')?.getBoundingClientRect()
+  if (!row) return
+  const bounds = list.getBoundingClientRect()
+  if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
+  else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
+}, { flush: 'post' })
+
 const copiedSocial = ref<string | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | undefined
 let sectionObserver: IntersectionObserver | undefined
@@ -515,6 +541,11 @@ const deviceIconMap: Record<string, Component> = {
 }
 
 const activeDeviceId = ref(about.value.devices[0]?.id ?? '')
+
+// 切换站点语言后，原来的设备热点失效时切到新列表的第一项。
+watch(() => about.value.devices, devices => {
+  if (!devices.some(item => item.id === activeDeviceId.value)) activeDeviceId.value = devices[0]?.id ?? ''
+})
 
 function selectDevice(id: string) {
   activeDeviceId.value = id
@@ -609,9 +640,11 @@ onMounted(() => {
       },
       { rootMargin: '-40% 0px -50% 0px' }
     )
-    pageEl.querySelectorAll<HTMLElement>('section[id]').forEach(sec => sectionObserver?.observe(sec))
+    pageEl.querySelectorAll<HTMLElement>('.about-scene[id]').forEach(sec => sectionObserver?.observe(sec))
   }
 })
+
+onDeactivated(() => { tocOpen.value = false })
 
 onBeforeUnmount(() => {
   clearTimeout(copyTimer)
@@ -623,6 +656,11 @@ onBeforeUnmount(() => {
 
 <style>
 /* 「关于我」沉浸式全屏章节样式：每部分独占一屏 + 巨幅背景水印 + 氛围光晕 + 差异化杂志级构图 */
+
+/* 目录沿用文章页的比例，给源码操作留出最小宽度。切换模式时正文宽度保持不变。 */
+.blog-workspace:has(.about-page) {
+  --source-width: clamp(22rem, 30%, 28rem);
+}
 
 .blog-sheet:has(.about-page) {
   scroll-behavior: smooth;
@@ -644,7 +682,7 @@ onBeforeUnmount(() => {
   scroll-snap-align: start;
 }
 
-/* 零占位吸顶章节目录胶囊（右上角常驻当前章节，点击展开 9 章快捷跳转） */
+/* 窄屏目录悬浮在封面上方，不改变章节高度和吸附位置。 */
 
 .about-toc-trigger.is-open {
   border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border-strong));

@@ -72,7 +72,8 @@ function parseArticles(files: typeof articleFiles) {
     .sort((a, b) => b.date.localeCompare(a.date))
 }
 
-function articleStats(articles: BlogArticle[]) {
+// 文库全集与筛选结果共用统计口径，输入沿用文章索引的日期倒序。
+export function articleStats(articles: BlogArticle[]) {
   const totalArticles = articles.length
   const totalWords = articles.reduce((sum, article) => sum + article.wordCount, 0)
   const totalTags = new Set(articles.flatMap(article => article.tags)).size

@@ -1,46 +1,59 @@
 <template>
-  <div class="grid w-full gap-3 py-1">
+  <div class="library-page flex w-full flex-col gap-3">
     <h1 class="sr-only">{{ t('nav.library') }}</h1>
-    <!-- 新建入口仅在本地开发时显示，随搜索栏吸顶，不受搜索结果和标签筛选影响。 -->
-    <PageToolbar>
-      <NuxtLinkLocale
-        v-if="isLocalEditor"
-        to="/library/new"
-        class="ui-btn-primary h-10 shrink-0 whitespace-nowrap @max-md/blog-content:w-10 @max-md/blog-content:px-0"
-        :title="t('library.newArticle')"
-      >
-        <Plus :size="17" aria-hidden="true" />
-        <span class="@max-md/blog-content:sr-only">{{ t('library.newArticle') }}</span>
-      </NuxtLinkLocale>
-      <div
-        class="ml-auto flex h-10 min-w-0 max-w-lg flex-1 cursor-text items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-[border-color,background-color,box-shadow] duration-200 focus-within:border-border-strong focus-within:bg-canvas focus-within:shadow-[0_0_0_3px_var(--ui-hover-ring-fill),0_0_0_4px_var(--ui-hover-ring-edge)]"
-        @click="focusSearchInput"
-      >
-        <Search :size="15" :stroke-width="1.8" class="shrink-0 text-ink-muted" aria-hidden="true" />
-        <span v-if="linkedTags.length" class="max-w-1/2 truncate text-xs text-accent-ink">{{ linkedTags.map(tag => `#${tag}`).join(' ') }}</span>
-        <input
-          ref="searchInputRef"
-          v-model="searchQuery"
-          type="search"
-          class="library-search-input w-full min-w-0 border-0 bg-transparent text-[13.5px] leading-none text-ink outline-none placeholder:text-ink-muted"
-          :placeholder="t('library.searchHint')"
-          :aria-label="t('library.search')"
-          @keydown.esc="clearSearch"
+    <aside class="library-tools contents min-w-0" :aria-label="t('nav.library')">
+      <!-- 两种布局共用同一组控件，收起站点侧栏或旋转屏幕时保留搜索词和输入焦点。 -->
+      <div class="library-search sticky top-0 z-15 flex min-w-0 items-center gap-2 bg-canvas py-2 max-[52rem]:top-13">
+        <label for="library-search" class="sr-only text-sm font-semibold text-ink @4xl/blog-content:not-sr-only">{{ t('library.search') }}</label>
+        <div
+          class="flex h-10 min-w-0 grow cursor-text items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-[border-color,background-color,box-shadow] duration-200 focus-within:border-border-strong focus-within:bg-canvas focus-within:shadow-[0_0_0_3px_var(--ui-hover-ring-fill),0_0_0_4px_var(--ui-hover-ring-edge)] @4xl/blog-content:grow-0"
+          @click="focusSearchInput"
         >
-        <button
-          v-if="searchQuery || linkedTags.length"
-          type="button"
-          class="inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded-full bg-surface-hover text-ink-muted transition hover:text-ink"
-          :aria-label="t('shell.clearSearch')"
-          @click.stop="clearSearch"
+          <Search :size="15" :stroke-width="1.8" class="shrink-0 text-ink-muted" aria-hidden="true" />
+          <span v-if="linkedTags.length" class="max-w-1/2 truncate text-xs text-accent-ink">{{ linkedTags.map(tag => `#${tag}`).join(' ') }}</span>
+          <input
+            id="library-search" ref="searchInputRef"
+            v-model="searchQuery"
+            type="search"
+            class="library-search-input w-full min-w-0 border-0 bg-transparent text-[13.5px] leading-none text-ink outline-none placeholder:text-ink-muted"
+            :placeholder="t('library.searchHint')"
+            @keydown.esc="clearSearch"
+          >
+          <button
+            v-if="searchQuery || linkedTags.length"
+            type="button"
+            class="inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded-full bg-surface-hover text-ink-muted transition hover:text-ink"
+            :aria-label="t('shell.clearSearch')"
+            @click.stop="clearSearch"
+          >
+            <X :size="12" aria-hidden="true" />
+          </button>
+        </div>
+        <NuxtLinkLocale
+          v-if="isLocalEditor"
+          to="/library/new"
+          class="ui-btn-primary h-10 shrink-0 whitespace-nowrap @max-md/blog-content:w-10 @max-md/blog-content:px-0"
+          :title="t('library.newArticle')"
         >
-          <X :size="12" aria-hidden="true" />
-        </button>
+          <Plus :size="17" aria-hidden="true" />
+          <span class="@max-md/blog-content:sr-only">{{ t('library.newArticle') }}</span>
+        </NuxtLinkLocale>
       </div>
-    </PageToolbar>
+      <ReadingStats
+        :title="t('readingStats.library')" :label="t('readingStats.articles')"
+        :total="isFiltered ? articles.length : undefined"
+        :metrics="[
+          { label: t('readingStats.characters'), value: stats.totalWords },
+          { label: t('readingStats.average'), value: stats.avgWords },
+          { label: t('readingStats.categories'), value: stats.totalCategories },
+          { label: t('chart.tags'), value: stats.totalTags }
+        ]"
+        :distribution="t('readingStats.byCategory')" :groups="stats.categories"
+      />
+    </aside>
 
     <!-- 自适应多列上下结构配图文章网格（支持触底滚动加载） -->
-    <section :aria-label="t('library.list')">
+    <section class="library-list min-w-0" :aria-label="t('library.list')">
       <template v-if="filteredArticles.length">
         <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-6">
           <div v-for="(card, index) in visibleArticles" :key="card.id" class="group/card relative min-w-0" v-bind="menuBindings(card)">
@@ -151,7 +164,7 @@ import {
   Tag,
   X
 } from 'lucide-vue-next'
-import { articles } from '~/utils/articles'
+import { articles, articleStats, siteArticleStats } from '~/utils/articles'
 
 const { t, n } = useI18n()
 
@@ -208,6 +221,10 @@ const filteredArticles = computed(() => {
   })
 })
 
+// 搜索和分享的标签都作用于完整结果集，滚动加载更多卡片时统计不变。
+const isFiltered = computed(() => !!searchQuery.value.trim() || linkedTags.value.length > 0)
+const stats = computed(() => isFiltered.value ? articleStats(filteredArticles.value) : siteArticleStats)
+
 const {
   visibleItems: visibleArticles,
   hasMore,
@@ -219,3 +236,70 @@ const {
   resetKey: () => `${linkedTags.value.join(',')}|${searchQuery.value.trim()}`
 })
 </script>
+
+<style>
+/* 内容区和详情页一样达到 56rem 才分栏，工作区还包含 3rem 的外置滚动条和间距。 */
+@media (width >= 59rem) {
+  .blog-workspace:has(.library-page) {
+    container: library-workspace / inline-size;
+  }
+}
+
+@container library-workspace (min-width: 59rem) {
+  .blog-sheet:has(.library-page) {
+    container-type: size;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .blog-content:has(> .library-page) {
+    display: grid;
+    padding: 0;
+  }
+
+  .library-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(30%, 28rem);
+    gap: .5rem;
+  }
+
+  .library-list,
+  .library-tools {
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-panel);
+    background: var(--ui-canvas);
+    box-shadow: var(--ui-shadow-sheet);
+  }
+
+  .library-list {
+    grid-area: 1 / 1;
+    padding: 1.25rem;
+  }
+
+  /* 列表沿用整张内容卡片的滚动和触底加载，右栏只占可视高度，筛选结果为空时仍可操作。 */
+  .library-tools {
+    container: reading-rail / inline-size;
+    grid-area: 1 / 2;
+    display: flex;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    flex-direction: column;
+    gap: 1rem;
+    height: 100cqh;
+    overflow-y: auto;
+    padding: 1rem;
+  }
+
+  .library-search {
+    position: static;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .75rem;
+    padding: 0;
+  }
+}
+</style>

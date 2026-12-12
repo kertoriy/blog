@@ -117,13 +117,16 @@ export default defineNuxtConfig({
     }
   },
   css: ['~/assets/css/main.css'],
-  nitro: {
-    devHandlers: localEditorHandlers,
-    prerender: {
-      crawlLinks: true,
-      routes: locales.flatMap(({ code }) => publicRoutes.map(path =>
-        code === defaultLocale ? path : '/' + code + (path === '/' ? '' : path)
-      ))
+  nitro: { devHandlers: localEditorHandlers },
+  // 只在构建静态站点时注册预渲染路由，避免首次新增文章触发开发页整页刷新、打断续写。
+  $production: {
+    nitro: {
+      prerender: {
+        crawlLinks: true,
+        routes: locales.flatMap(({ code }) => publicRoutes.map(path =>
+          code === defaultLocale ? path : '/' + code + (path === '/' ? '' : path)
+        ))
+      }
     }
   },
   vite: {
@@ -161,6 +164,18 @@ export default defineNuxtConfig({
       {
         name: 'note-yaml',
         enforce: 'pre',
+        hotUpdate: {
+          // 等 Vite 收集完两个 glob 再失效缓存。创建空月份不会改变阅读内容，若立即推送热更新，
+          // 共享索引会重新挂载刚刚获得焦点的编辑器。写入正文后仍按正常流程刷新。
+          order: 'post',
+          async handler({ type, file, read, modules, timestamp }) {
+            if (type !== 'create' || !file.endsWith('.yaml') || dirname(resolve(file)) !== join(process.cwd(), 'app/content/notes')) return
+            if ((await read()).trim() !== '[]') return
+            const seen = new Set<typeof modules[number]>()
+            for (const mod of modules) this.environment.moduleGraph.invalidateModule(mod, seen, timestamp, true)
+            return []
+          }
+        },
         load(id) {
           const [file, query] = id.split('?')
           if (!file?.endsWith('.yaml') || (query !== 'note-index' && query !== 'note-body')) return
@@ -182,9 +197,9 @@ export default defineNuxtConfig({
       }
     ],
     optimizeDeps: {
-      // 预构建懒加载的编辑依赖，避免首次打开源码时 Vite 重新优化并刷新正在编辑的页面。
+      // YAML 预览校验、正文插图扩展与编辑器一起预构建，避免首次编辑时重新优化依赖并刷新页面。
       include: [
-        'lucide-vue-next', 'chart.js', 'yaml', '@tiptap/vue-3', '@tiptap/starter-kit', '@tiptap/markdown',
+        'lucide-vue-next', 'chart.js', 'yaml', 'zod', '@tiptap/vue-3', '@tiptap/starter-kit', '@tiptap/markdown', '@tiptap/extension-image',
         '@codemirror/commands', '@codemirror/lang-yaml', '@codemirror/language', '@codemirror/lint',
         '@codemirror/state', '@codemirror/view', '@lezer/highlight', 'prettier/standalone', 'prettier/plugins/yaml'
       ]

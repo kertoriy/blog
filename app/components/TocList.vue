@@ -6,17 +6,19 @@
         :type="links ? undefined : 'button'"
         :href="links ? '#' + item.id : undefined"
         :aria-current="item.id === activeId ? 'location' : undefined"
-        class="toc-row relative flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] leading-snug font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+        class="toc-row relative flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] leading-snug font-medium text-ink-secondary hover:text-ink"
+        :class="highlight === 'text' ? 'toc-text w-fit max-w-full' : 'w-full transition-colors hover:bg-surface'"
         @click="emit('select', item.id)"
       >
         <span v-if="!nested" aria-hidden="true" class="toc-number inline-grid size-6 shrink-0 place-items-center rounded-full border border-dashed font-mono text-xs leading-none tabular-nums">{{ index + 1 }}</span>
-        <span class="min-w-0 break-words">{{ item.text }}</span>
+        <span class="toc-label min-w-0 break-words">{{ item.text }}</span>
       </component>
       <TocList
         v-if="item.children?.length && (!expandedId || expandedId === item.id)"
         :items="item.children"
         :active-id="activeId"
         :links="links"
+        :highlight="highlight"
         nested
         @select="emit('select', $event)"
       />
@@ -33,6 +35,7 @@ defineProps<{
   expandedId?: string
   nested?: boolean
   links?: boolean
+  highlight?: 'row' | 'text'
 }>()
 const emit = defineEmits<{ select: [id: string] }>()
 </script>
@@ -48,14 +51,28 @@ const emit = defineEmits<{ select: [id: string] }>()
 }
 
 .toc-row[aria-current="location"] {
-  background: var(--ui-accent-soft);
   color: var(--ui-accent-ink);
+}
+
+.toc-row:not(.toc-text)[aria-current="location"] {
+  background: var(--ui-accent-soft);
   font-weight: 650;
 }
 
 .toc-row[aria-current="location"] .toc-number {
   border-color: currentColor;
   color: inherit;
+}
+
+/* 文章阅读时频繁切换当前章节，只改标记的颜色和线型，长标题的字宽和换行位置保持一致。 */
+.toc-text[aria-current="location"] .toc-number {
+  border-style: solid;
+  background: var(--ui-accent-soft);
+}
+
+.toc-branches .toc-text[aria-current="location"] .toc-label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .toc-row:focus-visible {

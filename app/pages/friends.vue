@@ -1,23 +1,30 @@
 <template>
-  <div class="friends-page flex w-full flex-col gap-7 pt-1 pb-4 max-[52rem]:gap-5">
+  <div class="friends-page flex w-full flex-col pt-1 pb-4">
     <h1 class="sr-only">{{ t('nav.friends') }}</h1>
-    <!-- 友链工具栏随列表滚动，避免吸顶后挡住卡片。窄屏单独留一行，宽屏与首个分组标题对齐。 -->
-    <PageToolbar source-page="friends" class="static! @md/blog-content:h-0 @max-md/blog-content:-mb-5">
-      <div class="ml-auto flex h-9.5 items-center">
-        <button
-          type="button"
-          class="ui-floating-btn text-accent-ink hover:border-accent hover:text-accent-ink"
-          aria-haspopup="dialog"
-          aria-controls="friend-exchange"
-          @click="groupDialog?.showModal()"
-        >
-          <Plus :size="15" aria-hidden="true" />
-          {{ t('friends.apply') }}
-        </button>
-      </div>
-    </PageToolbar>
+    <ReadingRail :label="t('nav.friends')">
+      <PageToolbar source-page="friends">
+        <div class="ml-auto flex h-9.5 items-center">
+          <button
+            type="button"
+            class="ui-floating-btn text-accent-ink hover:border-accent hover:text-accent-ink"
+            aria-haspopup="dialog"
+            aria-controls="friend-exchange"
+            @click="groupDialog?.showModal()"
+          >
+            <Plus :size="15" aria-hidden="true" />
+            {{ t('friends.apply') }}
+          </button>
+        </div>
+        <template #reading>
+          <ReadingStats
+            :title="t('readingStats.friends')" :label="t('readingStats.blogs')"
+            :distribution="t('readingStats.byGroup')" :groups="groupCounts"
+          />
+        </template>
+      </PageToolbar>
+    </ReadingRail>
     <!-- 友链分组卡片网格 -->
-    <div class="friends-groups flex flex-col gap-6">
+    <div v-if="groupedFriends.length" class="friends-groups flex flex-col gap-6">
       <section
         v-for="section in groupedFriends"
         :key="section.group"
@@ -44,12 +51,12 @@
             <span class="friend-avatar-ring inline-grid size-13 shrink-0 place-items-center p-0.75 rounded-full border border-dashed transition-colors duration-300 ease-out" aria-hidden="true">
               <span class="friend-avatar-inner inline-grid size-full place-items-center overflow-hidden rounded-full">
                 <img
-                  v-if="friend.avatar && !failedAvatars[friend.name]"
+                  v-if="friend.avatar && !failedAvatars[friend.avatar]"
                   :src="resolveImage(friend.avatar)"
                   :alt="friend.name"
                   loading="lazy"
                   class="friend-avatar-img size-full object-cover"
-                  @error="handleAvatarError(friend.name)"
+                  @error="handleAvatarError(friend.avatar)"
                 >
                 <span v-else class="friend-avatar-fallback text-sm font-semibold text-accent-ink">
                   {{ friend.name.slice(0, 1) }}
@@ -69,6 +76,9 @@
         </div>
       </section>
     </div>
+    <p v-else class="m-0 rounded-card border border-dashed border-border py-14 text-center text-sm text-ink-muted">
+      {{ t('friends.empty') }}
+    </p>
 
     <!-- 原生对话框负责焦点管理和 Esc 关闭，内层容器覆盖面板，只有点击遮罩才触发 self。 -->
     <dialog
@@ -173,6 +183,7 @@ import { Check, ChevronDown, Copy, Plus, X } from 'lucide-vue-next'
 import type { FriendItem } from '~/utils/content'
 
 const { t } = useI18n()
+// 友链分组、统计和申请弹窗都使用当前阅读语言的已保存内容，编辑草稿不影响展示。
 const { siteConfig, friends, about } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
@@ -195,6 +206,10 @@ const groupedFriends = computed(() => {
   }
   return Array.from(map.entries()).map(([group, items]) => ({ group, items }))
 })
+
+const groupCounts = computed(() => groupedFriends.value.map(({ group, items }) => ({
+  name: group, count: items.length
+})))
 
 // YAML 中未加引号的群号会被解析成数字，展示和复制统一使用同一份文本。
 const groupNumber = computed(() => String(siteConfig.value.fanGroupNumber ?? '').trim())
@@ -288,12 +303,9 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
   background-color: var(--ui-bar-bg);
 }
 
-/* 自定义分组名较长时在中间换行，两端给源码和申请按钮留位。 */
-@container blog-content (width >= 28rem) {
-  .friends-group:first-child .friends-group-pill {
-    max-width: calc(100% - 16rem);
-    overflow-wrap: anywhere;
-  }
+.friends-group-pill {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* 自适应多列网格：固定边距无 max-w，宽屏自动增列、窄屏回落 */

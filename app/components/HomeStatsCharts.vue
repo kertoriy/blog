@@ -1,43 +1,37 @@
 <template>
-  <div class="blog-stats-detail grid grid-cols-3 gap-4 @max-[920px]/blog-content:grid-cols-2 @max-[560px]/blog-content:grid-cols-1">
-    <div
-      v-for="(meta, key) in panelMeta"
-      :key="key"
-      class="blog-stat-card flex min-w-0 flex-col rounded-card border bg-canvas p-4 transition-[border-color,box-shadow] duration-200 ease-out"
-    >
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-        <h3 class="m-0 text-sm font-semibold text-ink">{{ t('chart.' + key) }}</h3>
-        <span class="shrink-0 text-xs tabular-nums text-ink-muted">{{ meta }}</span>
+  <div class="blog-stats-detail grid grid-cols-3 gap-5 @max-[864px]/blog-content:grid-cols-1 @max-[680px]/blog-content:gap-4">
+    <!-- 宽屏右栏与趋势图共享行高。收窄时把三张摘要卡放到图下，给日期轴留出空间。 -->
+    <div class="blog-stats-grid col-start-3 row-start-1 grid min-w-0 grid-rows-3 gap-5 text-sm @max-[864px]/blog-content:col-span-full @max-[864px]/blog-content:row-start-2 @max-[864px]/blog-content:grid-cols-3 @max-[864px]/blog-content:grid-rows-none @max-[680px]/blog-content:grid-cols-2 @max-[680px]/blog-content:gap-4 @max-[680px]/blog-content:text-xs">
+      <slot />
+    </div>
+    <div class="blog-stat-card col-span-2 row-start-1 flex min-w-0 flex-col rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:col-span-full @max-[680px]/blog-content:p-4">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 class="m-0 text-lg font-semibold text-ink @max-[680px]/blog-content:text-base">{{ t('chart.visits') }}</h3>
+        <span class="text-sm tabular-nums text-ink-muted @max-[680px]/blog-content:text-xs">{{ visitRange }}</span>
       </div>
-      <div class="relative mt-auto h-[clamp(10rem,19dvh,13rem)] w-full">
+      <!-- 画布脱离文档流，宽屏行高由右边三张卡片决定，避免画布固有宽高比反向撑高网格。 -->
+      <div class="relative min-h-80 w-full flex-1 @max-[680px]/blog-content:min-h-60">
         <canvas
-          :ref="el => bindCanvas(key, el)"
-          class="block size-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          ref="visitCanvas"
+          class="absolute inset-0 block size-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           role="img"
-          :tabindex="indicators[key] ? 0 : undefined"
-          :aria-label="key === 'visits' ? t('chart.visitsLabel') : t('chart.' + key)"
-          :aria-describedby="indicators[key] ? 'chart-tip-' + key : undefined"
-          @keydown.left.prevent="stepIndicator(key, -1)"
-          @keydown.right.prevent="stepIndicator(key, 1)"
+          :tabindex="indicator ? 0 : undefined"
+          :aria-label="t('chart.visitsLabel')"
+          :aria-describedby="indicator ? 'chart-tip-visits' : undefined"
+          @keydown.left.prevent="stepIndicator(-1)"
+          @keydown.right.prevent="stepIndicator(1)"
         />
         <div
-          v-if="indicators[key]"
-          :id="'chart-tip-' + key"
+          v-if="indicator"
+          id="chart-tip-visits"
           class="blog-chart-tip pointer-events-none absolute inset-0 select-none tabular-nums"
-          :style="indicators[key].style"
+          :style="indicator.style"
         >
-          <div v-if="indicators[key].share" class="blog-ring-tip absolute grid place-content-center text-center">
-            <span class="sr-only">{{ indicators[key].label }}</span>
-            <strong class="text-base font-semibold leading-tight text-ink">{{ indicators[key].share }}</strong>
-            <span class="text-[11px] leading-tight text-ink-muted">{{ indicators[key].value }}</span>
+          <div class="blog-point-tip absolute flex w-max max-w-full items-center gap-2 rounded-lg px-3 py-1 text-sm leading-5 @max-[680px]/blog-content:text-xs @max-[680px]/blog-content:leading-5">
+            <span class="truncate text-ink-secondary">{{ indicator.label }}</span>
+            <strong class="shrink-0 font-semibold text-accent-ink">{{ indicator.value }}</strong>
           </div>
-          <template v-else>
-            <div class="blog-point-tip absolute flex w-max max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] leading-4">
-              <span class="truncate text-ink-secondary">{{ indicators[key].label }}</span>
-              <strong class="shrink-0 font-semibold text-accent-ink">{{ indicators[key].value }}</strong>
-            </div>
-            <i class="blog-point-caret absolute" aria-hidden="true" />
-          </template>
+          <i class="blog-point-caret absolute" aria-hidden="true" />
         </div>
         <span v-if="!chartClass" class="absolute inset-0 grid place-items-center text-xs text-ink-muted">
           {{ t('home.chartLoading') }}
@@ -48,171 +42,69 @@
 </template>
 
 <script setup lang="ts">
-import type { ArcElement, Chart, ChartConfiguration, Plugin } from 'chart.js'
-import { articles, siteArticleStats } from '~/utils/articles'
-import { notes, noteTags } from '~/utils/content'
+import type { Chart, ChartConfiguration, Plugin } from 'chart.js'
 
-const props = defineProps<{ noteTotalWords: number }>()
+const props = defineProps<{ dailyViews: { date: string, count: number }[] }>()
 const { t, n, locale } = useI18n()
-const { friends } = useBlogContent()
 const { theme } = useTheme()
 
-// 宽屏上排对比趋势和字数，下排按文库、碎碎念、友链的顺序展示构成。
-const panelMeta = computed(() => ({
-  visits: '7D',
-  notesByDate: t('count.characters', { count: n(props.noteTotalWords) }),
-  length: t('count.characters', { count: n(siteArticleStats.totalWords) }),
-  library: t('count.articles', articles.length),
-  notesByTag: t('count.notes', notes.length),
-  friends: t('count.friends', friends.value.length)
-}))
-
-type PanelKey = keyof typeof panelMeta.value
-const canvases = new Map<PanelKey, HTMLCanvasElement>()
+// 日期已经按浏览器本地日历生成，直接截取月日，避免字符串再转时区导致错位。
+const visitLabels = computed(() => props.dailyViews.map(day => day.date.slice(5)))
+const visitRange = computed(() => visitLabels.value.length
+  ? t('chart.localRange', { start: visitLabels.value[0], end: visitLabels.value.at(-1) })
+  : '—')
+const visitCanvas = useTemplateRef<HTMLCanvasElement>('visitCanvas')
 const chartClass = shallowRef<typeof Chart>()
-
-// 按统计维度绑定画布，避免依赖 v-for 模板引用数组的顺序。
-function bindCanvas(key: PanelKey, el: unknown) {
-  if (el instanceof HTMLCanvasElement) canvases.set(key, el)
-  else canvases.delete(key)
-}
-
-const visitLabels = computed(() => {
-  // 样本按周一至周日排列。固定 UTC 周一起点，避免时区使横轴错位。
-  const weekday = new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' })
-  return Array.from({ length: 7 }, (_, index) => weekday.format(Date.UTC(2024, 0, 1 + index)))
-})
-const visitValues = [312, 428, 386, 514, 492, 635, 588]
-
-const noteTagDistribution = computed(() => {
-  return noteTags
-    .map(tag => ({
-      name: t('notes.tags.' + tag),
-      count: notes.filter(item => item.tag === tag).length
-    }))
-    .filter(item => item.count > 0)
-})
-
-const noteDateDistribution = computed(() => {
-  const map = new Map<string, { count: number, words: number }>()
-  for (const item of [...notes].reverse()) {
-    const label = item.date.slice(5)
-    const entry = map.get(label) ?? { count: 0, words: 0 }
-    entry.count += 1
-    entry.words += item.wordCount
-    map.set(label, entry)
-  }
-  return Array.from(map.entries()).map(([date, stats]) => ({
-    date,
-    count: stats.count,
-    words: stats.words
-  }))
-})
-
-const friendGroupDistribution = computed(() => {
-  const map = new Map<string, number>()
-  for (const item of friends.value) {
-    map.set(item.group, (map.get(item.group) ?? 0) + 1)
-  }
-  return Array.from(map.entries()).map(([name, count]) => ({ name, count }))
-})
+let visitChart: Chart<'line'> | undefined
 
 interface ChartIndicator {
   index: number
   label: string
   value: string
-  share?: string
   style: Record<string, string>
 }
 
 // 指示器独立于 Chart.js 的临时悬浮状态，离开画布、重建主题或调整尺寸都保留最后选择。
-const indicators = shallowReactive<Partial<Record<PanelKey, ChartIndicator>>>({})
-const ringUnits = { library: 'articles', notesByTag: 'notes', friends: 'friends' } as const
-type RingKey = keyof typeof ringUnits
+const indicator = shallowRef<ChartIndicator>()
 
-function showIndicator(chart: Chart, key: PanelKey, index: number) {
+function showIndicator(chart: Chart<'line'>, index: number) {
   const element = chart.getDatasetMeta(0).data[index]
   const amount = Number(chart.data.datasets[0]?.data[index])
   if (!element || !Number.isFinite(amount)) {
-    delete indicators[key]
+    indicator.value = undefined
     return
   }
 
-  const label = String(chart.data.labels?.[index] ?? '')
-  if (key === 'visits' || key === 'notesByDate' || key === 'length') {
-    // 用动画结束时的逻辑像素定位，避免初次绘制时气泡停在坐标轴底部。
-    const { x, y } = element.tooltipPosition(true)
-    const row = key === 'notesByDate' ? noteDateDistribution.value[index] : undefined
-    const value = row
-      ? t('chart.noteRow', { notes: row.count, characters: n(row.words) })
-      : t(key === 'visits' ? 'chart.viewCount' : 'count.characters', { count: n(amount) })
-    indicators[key] = {
-      index,
-      label: key === 'length' ? articles[index]?.title ?? label : label,
-      value,
-      style: { '--x': `${x}px`, '--y': `${y}px`, '--width': `${chart.width}px` }
-    }
-    return
+  // 用动画结束时的逻辑像素定位，避免初次绘制时气泡停在坐标轴底部。
+  const { x, y } = element.tooltipPosition(true)
+  indicator.value = {
+    index,
+    label: String(chart.data.labels?.[index] ?? ''),
+    value: t('chart.viewCount', { count: n(amount) }, amount),
+    style: { '--x': `${x}px`, '--y': `${y}px`, '--width': `${chart.width}px` }
   }
+}
 
-  // 环形图的图例可隐藏分组。用实际弧度计算可见占比和指针方向，圆心不受图例换行影响。
-  const arc = (element as ArcElement).getProps(['x', 'y', 'innerRadius', 'startAngle', 'endAngle'], true)
-  const angle = (arc.startAngle + arc.endAngle) / 2
-  indicators[key] = {
-    index, label,
-    value: t('count.' + ringUnits[key], amount),
-    share: n((arc.endAngle - arc.startAngle) / (2 * Math.PI), { style: 'percent' }),
-    style: {
-      '--x': `${arc.x}px`, '--y': `${arc.y}px`,
-      '--radius': `${arc.innerRadius}px`, '--angle': `${angle}rad`
+const indicatorPlugin: Plugin<'line'> = {
+  id: 'home-indicator',
+  afterUpdate(chart) {
+    const last = chart.getDatasetMeta(0).data.length - 1
+    showIndicator(chart, Math.min(indicator.value?.index ?? last, last))
+  },
+  afterEvent(chart, { inChartArea, replay }) {
+    // 忽略缩放时重放的指针事件，让选中的日期在调整窗口后仍然可见。
+    if (replay || !inChartArea) return
+    const index = chart.getActiveElements()[0]?.index
+    if (index !== undefined && index !== indicator.value?.index) {
+      showIndicator(chart, index)
     }
   }
 }
 
-function indicatorPlugin(key: PanelKey): Plugin {
-  return {
-    id: 'home-indicator',
-    afterUpdate(chart) {
-      const data = chart.data.datasets[0]?.data ?? []
-      let index = indicators[key]?.index
-      if (index === undefined || index >= data.length || !chart.getDataVisibility(index)) {
-        // 文章按新到旧排列，访问样本与每日碎碎念按时间正序。环形图默认选最大的可见分组。
-        if (key === 'length') index = 0
-        else if (key === 'visits' || key === 'notesByDate') index = data.length - 1
-        else {
-          index = -1
-          for (const [i, value] of data.entries()) {
-            if (chart.getDataVisibility(i) && Number(value) > Number(data[index] ?? 0)) index = i
-          }
-        }
-      }
-      showIndicator(chart, key, index)
-    },
-    afterEvent(chart, { inChartArea, replay }) {
-      // Chart.js 会在缩放时重放旧指针事件。只接受真实命中的新数据，空白区和移出不清除指示器。
-      if (replay || !inChartArea) return
-      const index = chart.getActiveElements()[0]?.index
-      if (index !== undefined && index !== indicators[key]?.index && chart.getDataVisibility(index)) {
-        showIndicator(chart, key, index)
-      }
-    }
-  }
-}
-
-function stepIndicator(key: PanelKey, direction: number) {
-  const canvas = canvases.get(key)
-  const chart = canvas && chartClass.value?.getChart(canvas)
-  const current = indicators[key]
-  if (!chart || !current) return
-
-  // 键盘操作和指针共用同一个选择，循环时跳过由图例隐藏的扇区。
-  const count = chart.getDatasetMeta(0).data.length
-  for (let step = 1; step <= count; step++) {
-    const index = (current.index + direction * step + count) % count
-    if (!chart.getDataVisibility(index)) continue
-    showIndicator(chart, key, index)
-    break
-  }
+function stepIndicator(direction: number) {
+  if (!visitChart || !indicator.value) return
+  const count = visitChart.getDatasetMeta(0).data.length
+  showIndicator(visitChart, (indicator.value.index + direction + count) % count)
 }
 
 function getChartStyle(animate: boolean) {
@@ -228,79 +120,35 @@ function getChartStyle(animate: boolean) {
     accentFade: dark ? 'rgba(145, 71, 255, 0.01)' : 'rgba(130, 56, 245, 0.01)',
     grid: dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)',
     tick: dark ? '#928d9a' : '#756e82',
-    pointBorder: dark ? '#1f1b24' : '#ffffff',
-    series: dark
-      ? ['#9147ff', '#b98eff', '#7c6fa0', '#544b68']
-      : ['#8238f5', '#a979ff', '#7f788f', '#c2bcd0']
+    pointBorder: dark ? '#1f1b24' : '#ffffff'
   }
 }
 
-function createDoughnutConfig(
-  items: { name: string, count: number }[],
-  key: RingKey,
-  p: ReturnType<typeof getChartStyle>
-): ChartConfiguration<'doughnut'> {
-  return {
-    type: 'doughnut',
-    plugins: [indicatorPlugin(key)],
-    data: {
-      labels: items.map(item => item.name),
-      datasets: [
-        {
-          data: items.map(item => item.count),
-          backgroundColor: items.map((_, idx) => p.series[idx % p.series.length]!),
-          borderWidth: 0,
-          hoverOffset: 4
-        }
-      ]
-    },
-    options: {
-      ...p.options,
-      cutout: '66%',
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            color: p.tick,
-            boxWidth: 7,
-            boxHeight: 7,
-            usePointStyle: true,
-            pointStyle: 'circle',
-            padding: 10,
-            font: { size: 11 }
-          }
-        },
-        tooltip: { enabled: false }
-      }
-    }
-  }
-}
-
-function createVisitConfig(el: HTMLCanvasElement, p: ReturnType<typeof getChartStyle>): ChartConfiguration<'line'> {
-  const ctx = el.getContext('2d')
-  let gradient: CanvasGradient | string = p.accentSoft
-  if (ctx) {
-    gradient = ctx.createLinearGradient(0, 0, 0, 210)
-    gradient.addColorStop(0, p.accentSoft)
-    gradient.addColorStop(1, p.accentFade)
-  }
-
+function createVisitConfig(p: ReturnType<typeof getChartStyle>): ChartConfiguration<'line'> {
   return {
     type: 'line',
-    plugins: [indicatorPlugin('visits')],
+    plugins: [indicatorPlugin],
     data: {
       labels: visitLabels.value,
       datasets: [
         {
           label: t('chart.pageViews'),
-          data: visitValues,
+          data: props.dailyViews.map(day => day.count),
           borderColor: p.accent,
-          backgroundColor: gradient,
-          borderWidth: 2,
+          backgroundColor: ({ chart }) => {
+            if (!chart.chartArea) return p.accentSoft
+            const { top, bottom } = chart.chartArea
+            const gradient = chart.ctx.createLinearGradient(0, top, 0, bottom)
+            gradient.addColorStop(0, p.accentSoft)
+            gradient.addColorStop(1, p.accentFade)
+            return gradient
+          },
+          borderWidth: 2.5,
           fill: true,
-          tension: 0.4,
-          pointRadius: 2.8,
-          pointHoverRadius: 5,
+          // 连续零值和突增之间使用单调插值，避免曲线画出负访问量。
+          cubicInterpolationMode: 'monotone',
+          pointRadius: 3.5,
+          pointHoverRadius: 6,
           pointBackgroundColor: p.accent,
           pointBorderColor: p.pointBorder,
           pointBorderWidth: 1.5
@@ -309,105 +157,63 @@ function createVisitConfig(el: HTMLCanvasElement, p: ReturnType<typeof getChartS
     },
     options: {
       ...p.options,
-      layout: { padding: { top: 38 } },
+      layout: { padding: { top: 44 } },
       interaction: { intersect: false, mode: 'index' },
       plugins: { legend: { display: false }, tooltip: { enabled: false } },
       scales: {
         x: {
           grid: { display: false },
           border: { display: false },
-          ticks: { color: p.tick, font: { size: 11 } }
+          // 自动跳过刻度可能隐藏今天。按可用宽度均匀取样，保留首尾日期和全部 30 个可选数据点。
+          afterBuildTicks(scale) {
+            const { ticks, width } = scale
+            const intervals = Math.max(1, Math.min(9, Math.floor(width / 64)))
+            if (ticks.length <= intervals + 1) return
+            scale.ticks = Array.from({ length: intervals + 1 }, (_, i) => ticks[Math.round(i * (ticks.length - 1) / intervals)]!)
+          },
+          ticks: { color: p.tick, maxRotation: 0, autoSkip: false, font: { size: 13 } }
         },
         y: {
           beginAtZero: true,
+          suggestedMax: 4,
           grid: { color: p.grid },
           border: { display: false },
-          ticks: { color: p.tick, maxTicksLimit: 4, font: { size: 11 } }
+          ticks: { color: p.tick, precision: 0, maxTicksLimit: 6, font: { size: 13 } }
         }
       }
     }
   }
 }
 
-function createBarConfig(source: 'notesByDate' | 'length', p: ReturnType<typeof getChartStyle>): ChartConfiguration<'bar'> {
-  const byDate = source === 'notesByDate'
-  const rows = noteDateDistribution.value
-  return {
-    type: 'bar',
-    plugins: [indicatorPlugin(source)],
-    data: {
-      labels: byDate
-        ? rows.map(item => item.date)
-        : articles.map(item => item.title.length > 6 ? `${item.title.slice(0, 6)}…` : item.title),
-      datasets: [
-        {
-          label: byDate ? t('chart.noteLength') : t('chart.articleLength'),
-          data: byDate ? rows.map(item => item.words) : articles.map(item => item.wordCount),
-          backgroundColor: p.accent,
-          borderRadius: 999,
-          borderSkipped: false,
-          maxBarThickness: byDate ? 22 : 24
-        }
-      ]
-    },
-    options: {
-      ...p.options,
-      layout: { padding: { top: 38 } },
-      interaction: { intersect: false, mode: 'index' },
-      plugins: { legend: { display: false }, tooltip: { enabled: false } },
-      scales: {
-        x: {
-          grid: { display: false },
-          border: { display: false },
-          ticks: { color: p.tick, font: { size: 10.5 } }
-        },
-        y: {
-          beginAtZero: true,
-          grid: { color: p.grid },
-          border: { display: false },
-          ticks: { color: p.tick, maxTicksLimit: 4, font: { size: 10.5 } }
-        }
-      }
-    }
-  }
-}
-
-// 服务端先输出六张等高卡片，浏览器再加载绘图库，避免加载完成后把技术栈板块向下推。
+// 先预留卡片高度，再在浏览器加载趋势图，避免异步绘制挤动后面的技术栈。
 onMounted(async () => {
   const {
-    Chart, LineController, LineElement, PointElement, BarController, BarElement,
-    DoughnutController, ArcElement, CategoryScale, LinearScale, Filler, Legend
+    Chart, LineController, LineElement, PointElement,
+    CategoryScale, LinearScale, Filler
   } = await import('chart.js')
-  Chart.register(
-    LineController, LineElement, PointElement, BarController, BarElement,
-    DoughnutController, ArcElement, CategoryScale, LinearScale, Filler, Legend
-  )
+  Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler)
   chartClass.value = Chart
 })
 
 // 监听器随组件卸载而停止。即使用户在加载时离开首页，也不会在已移除的画布上绘图。
 watch([chartClass, theme, locale], ([Chart], [previousChart], onCleanup) => {
-  if (!Chart) return
-  // 仅首次绘制播放入场动画，换肤和切换语言时直接呈现新图，避免六张图一起闪空。
+  if (!Chart || !visitCanvas.value) return
+  // 仅首次绘制播放入场动画，换肤和切换语言时保持已选中的数据点。
   const p = getChartStyle(!previousChart && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const charts = Array.from(canvases, ([key, el]) => {
-    switch (key) {
-      case 'visits':
-        return new Chart(el, createVisitConfig(el, p))
-      case 'notesByDate':
-      case 'length':
-        return new Chart(el, createBarConfig(key, p))
-      case 'library':
-        return new Chart(el, createDoughnutConfig(siteArticleStats.categories, key, p))
-      case 'notesByTag':
-        return new Chart(el, createDoughnutConfig(noteTagDistribution.value, key, p))
-      case 'friends':
-        return new Chart(el, createDoughnutConfig(friendGroupDistribution.value, key, p))
-    }
+  visitChart = new Chart(visitCanvas.value, createVisitConfig(p))
+  onCleanup(() => {
+    visitChart?.destroy()
+    visitChart = undefined
   })
+}, { flush: 'post' })
 
-  // 换肤、切换语言或离开首页时，先释放各自的画布及 Chart.js 尺寸监听器。
-  onCleanup(() => charts.forEach(chart => chart.destroy()))
+// 跨过本地午夜时平移访问窗口，指示器默认指向新的一天。
+watch(() => props.dailyViews, days => {
+  if (!visitChart) return
+  visitChart.data.labels = visitLabels.value
+  visitChart.data.datasets[0]!.data = days.map(day => day.count)
+  indicator.value = undefined
+  visitChart.update('none')
 }, { flush: 'post' })
 </script>
 
@@ -417,7 +223,7 @@ watch([chartClass, theme, locale], ([Chart], [previousChart], onCleanup) => {
   --tip-border: color-mix(in srgb, var(--ui-accent) 22%, var(--ui-canvas));
 }
 
-/* 使用绘图区上方 38px 放置气泡。只做水平避让，避免矮柱的提示覆盖相邻高柱和纵轴刻度。 */
+/* 绘图区上方预留 44px 给气泡与箭头，首尾日期的提示向内避让。 */
 .blog-point-tip {
   background: var(--tip-bg);
   border: 1px solid var(--tip-border);
@@ -427,8 +233,8 @@ watch([chartClass, theme, locale], ([Chart], [previousChart], onCleanup) => {
 
 /* 虚线和箭头跟随真实坐标，在图表两端仍能对准选中点。 */
 .blog-point-caret {
-  top: 26px;
-  height: max(0px, var(--y) - 36px);
+  top: 30px;
+  height: max(0px, var(--y) - 42px);
   border-left: 1px dashed color-mix(in srgb, var(--ui-accent) 45%, transparent);
   transform: translateX(var(--x));
 }
@@ -444,29 +250,8 @@ watch([chartClass, theme, locale], ([Chart], [previousChart], onCleanup) => {
   background: var(--ui-accent-ink);
 }
 
-/* 指针沿内圈移动，始终留出圆心给百分比和数量。 */
-.blog-ring-tip {
-  left: var(--x);
-  top: var(--y);
-  transform: translate(-50%, -50%);
-  width: calc(2 * var(--radius));
-  height: calc(2 * var(--radius));
-}
-
-.blog-ring-tip::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 10px;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  background: var(--ui-accent-ink);
-  transform: translate(-50%, -50%) rotate(var(--angle)) translateX(calc(var(--radius) - 7px));
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .blog-point-tip, .blog-point-caret, .blog-ring-tip::after {
+  .blog-point-tip, .blog-point-caret {
     transition: transform 160ms ease-out, height 160ms ease-out;
   }
 }

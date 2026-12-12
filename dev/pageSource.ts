@@ -77,6 +77,8 @@ async function saveSource(path: string, revision: string | null, source: string)
   } finally {
     if (!replaced) await unlink(temp)
   }
+  // 自动创建空月份后编辑器会继续写作。返回本次落盘字节的版本，后续保存仍能检测外部改动。
+  return createHash('sha256').update(next).digest('hex')
 }
 
 export default defineEventHandler(async event => {
@@ -115,6 +117,6 @@ export default defineEventHandler(async event => {
   if (typeof source !== 'string' || !(notes && revision === null
     || typeof revision === 'string' && /^[a-f0-9]{64}$/.test(revision))) throw invalid()
   validateSource(page, name, source, locale === 'en-US')
-  await saveSource(path, revision, source)
-  return { saved: true }
+  const savedRevision = await saveSource(path, revision, source)
+  return { saved: true, revision: savedRevision }
 })

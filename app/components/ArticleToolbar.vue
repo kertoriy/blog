@@ -1,10 +1,14 @@
 <template>
-  <div class="article-editor-toolbar pointer-events-auto mx-auto w-max max-w-full rounded-full border border-border bg-canvas/90 px-2 py-0.75 text-ink-secondary shadow-sm backdrop-blur-md" role="toolbar" :aria-label="label">
-    <!-- 窄窗口仅横向滚动中间工具区，左右滚动箭头固定在两侧。 -->
+  <div
+    class="article-editor-toolbar pointer-events-auto max-w-full border-border text-ink-secondary"
+    :class="wrapped ? 'w-full' : 'mx-auto w-max rounded-full border bg-canvas/90 px-2 py-0.75 shadow-sm backdrop-blur-md'"
+    role="toolbar" :aria-label="label"
+  >
+    <!-- 右栏按工具组换行。单栏页面只有一行空间，保留横向滚动和两侧箭头。 -->
     <div ref="row" class="article-editor-toolbar-row flex items-center gap-1">
       <!-- 鼠标操作箭头时保留正文焦点，键盘仍可聚焦并触发可用箭头。 -->
       <button
-        v-if="overflowing"
+        v-if="!wrapped && overflowing"
         type="button"
         class="article-editor-toolbar-arrow grid h-7 w-6 flex-none place-items-center rounded-lg border-0 bg-transparent p-0 text-accent-ink disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-hover"
         :title="t('editor.toolsLeft')"
@@ -14,12 +18,16 @@
         @click="scrollTools(-1)"
       ><ChevronLeft :size="16" aria-hidden="true" /></button>
 
-      <div ref="viewport" class="article-editor-toolbar-viewport min-w-0 flex-1 overflow-x-auto overflow-y-hidden scroll-smooth motion-reduce:scroll-auto" @scroll.passive="syncScroll">
-        <div ref="tools" class="article-editor-tools flex w-max items-center gap-0.5" @mousedown.prevent><slot /></div>
+      <div ref="viewport" class="article-editor-toolbar-viewport min-w-0 flex-1" :class="{ 'overflow-x-auto overflow-y-hidden scroll-smooth motion-reduce:scroll-auto': !wrapped }" @scroll.passive="syncScroll">
+        <div
+          ref="tools" class="article-editor-tools items-center gap-0.5"
+          :class="wrapped ? 'article-tools-wrapped grid grid-cols-7' : 'flex w-max'"
+          @mousedown.prevent
+        ><slot /></div>
       </div>
 
       <button
-        v-if="overflowing"
+        v-if="!wrapped && overflowing"
         type="button"
         class="article-editor-toolbar-arrow grid h-7 w-6 flex-none place-items-center rounded-lg border-0 bg-transparent p-0 text-accent-ink disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-hover"
         :title="t('editor.toolsRight')"
@@ -35,7 +43,7 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
-defineProps<{ label: string }>()
+defineProps<{ label: string, wrapped?: boolean }>()
 const { t } = useI18n()
 
 const row = ref<HTMLDivElement | null>(null)
@@ -78,6 +86,16 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 
 <style scoped>
 .article-editor-toolbar-viewport { scrollbar-width: none; }
+.article-editor-tools :deep(.article-tool-group) {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.article-editor-tools:not(.article-tools-wrapped) :deep(.article-tool-group + .article-tool-group) {
+  margin-inline-start: 0.375rem;
+  border-inline-start: 1px solid var(--ui-border);
+  padding-inline-start: 0.375rem;
+}
 .article-editor-tools :deep(button) {
   display: grid;
   place-items: center;
@@ -88,6 +106,20 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   border-radius: 999px;
   color: inherit;
   background: transparent;
+}
+/* 右栏沿用七列工具网格。每组共用列宽，区块命令和撤销、重做合占最后一行。 */
+.article-tools-wrapped :deep(.article-tool-group) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.article-tools-wrapped :deep(.article-block-tools) { grid-column: span 5; }
+.article-tools-wrapped :deep(.article-history-tools) { grid-column: span 2; }
+.article-tools-wrapped :deep(button) {
+  width: 100%;
+  max-width: 2.5rem;
+  justify-self: center;
+  border-radius: 0.5rem;
 }
 .article-editor-tools :deep(button:hover:enabled) {
   border-color: var(--ui-border);
@@ -114,7 +146,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   border-color: rgb(255 255 255 / 20%);
   color: white;
 }
-.article-on-cover .article-editor-tools :deep(span) {
-  background: rgb(255 255 255 / 20%);
+.article-on-cover .article-editor-tools :deep(.article-tool-group + .article-tool-group) {
+  border-color: rgb(255 255 255 / 20%);
 }
 </style>

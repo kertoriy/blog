@@ -48,8 +48,8 @@
       </div>
     </section>
 
-    <div class="flex min-h-(--home-screen-h) flex-col justify-between">
-      <!-- 站点统计看板 -->
+    <div class="flex min-h-(--home-screen-h) flex-col">
+      <!-- 统计卡片只展示数据，避免查看或选取数字时误触跳转。 -->
       <section id="site-stats" class="blog-stats-section flex w-full snap-start flex-col gap-5 px-5 py-4 pb-8 max-[52rem]:scroll-mt-13" aria-labelledby="blog-stats-title">
         <header class="blog-section-bar sticky top-0 max-[52rem]:top-13 z-20 -mx-2 flex justify-center bg-canvas/90 px-2 py-2.5 backdrop-blur-md">
           <h2 id="blog-stats-title" class="blog-pill-label m-0 inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-secondary rounded-full">
@@ -58,86 +58,40 @@
           </h2>
         </header>
 
-        <div class="blog-stats-grid grid grid-cols-3 gap-4 @max-[920px]/blog-content:grid-cols-2 @max-[560px]/blog-content:grid-cols-1">
-          <div class="blog-stat-card flex flex-col justify-between gap-2.5 p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out bg-canvas">
-            <div class="blog-stat-top flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
-              <span>{{ t('home.visits') }}</span>
-              <span class="blog-stat-icon inline-grid size-7 place-items-center rounded-full transition-colors duration-150"><Eye :size="14" aria-hidden="true" /></span>
+        <HomeStatsCharts :daily-views="dailyViews">
+          <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-sm/blog-content:px-3">
+            <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
+              <span>{{ t('home.totalViews') }}</span>
+              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><Eye :size="16" aria-hidden="true" /></span>
             </div>
-            <p class="blog-stat-value m-0 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-              {{ n(views) }}<span class="blog-stat-unit ml-1 text-xs font-normal text-ink-muted">{{ t('unit.views') }}</span>
+            <p class="blog-stat-value m-0 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl @max-[360px]/blog-content:text-xl">
+              {{ n(views) }}<span class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ t('unit.views', views) }}</span>
             </p>
-            <p class="blog-stat-sub m-0 text-xs tabular-nums text-ink-muted">{{ t('home.visitors', { count: n(visitors) }) }}</p>
+            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ t('home.visitors', { count: n(visitors) }) }}</p>
           </div>
 
-          <div class="blog-stat-card flex flex-col justify-between gap-2.5 p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out bg-canvas">
-            <div class="blog-stat-top flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
-              <span>{{ t('home.words') }}</span>
-              <span class="blog-stat-icon inline-grid size-7 place-items-center rounded-full transition-colors duration-150"><Type :size="14" aria-hidden="true" /></span>
+          <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-sm/blog-content:px-3">
+            <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
+              <span>{{ t('home.dailyAverage') }}</span>
+              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><TrendingUp :size="16" aria-hidden="true" /></span>
             </div>
-            <p class="blog-stat-value m-0 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-              {{ n(siteTotalWords) }}<span class="blog-stat-unit ml-1 text-xs font-normal text-ink-muted">{{ t('unit.characters') }}</span>
+            <p class="blog-stat-value m-0 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl @max-[360px]/blog-content:text-xl">
+              {{ ready ? n(dailyAverage, { maximumFractionDigits: 2 }) : '—' }}<span class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ t('unit.views', dailyAverage) }}</span>
             </p>
-            <p class="blog-stat-sub m-0 text-xs tabular-nums text-ink-muted">{{ t('home.wordBreakdown', { average: n(siteArticleStats.avgWords), notes: n(noteTotalWords) }) }}</p>
+            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ ready ? t('home.averagePeriod', { count: n(recentTotal) }) : '—' }}</p>
           </div>
 
-          <div class="blog-stat-card flex flex-col justify-between gap-2.5 p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out bg-canvas">
-            <div class="blog-stat-top flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
-              <span>{{ t('home.uptime') }}</span>
-              <span class="blog-stat-icon inline-grid size-7 place-items-center rounded-full transition-colors duration-150"><Activity :size="14" aria-hidden="true" /></span>
+          <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-[680px]/blog-content:col-span-full @max-sm/blog-content:px-3">
+            <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
+              <span>{{ t('home.dateTime') }}</span>
+              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><CalendarClock :size="16" aria-hidden="true" /></span>
             </div>
-            <p class="blog-stat-value m-0 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-              {{ ready ? uptime.days : '—' }}<span class="blog-stat-unit ml-1 text-xs font-normal text-ink-muted">{{ t('unit.days', uptime.days) }}</span>
-            </p>
-            <p class="blog-stat-sub m-0 text-xs tabular-nums text-ink-muted">
-              {{ ready ? t('home.clock', { h: pad2(uptime.hours), m: pad2(uptime.minutes), s: pad2(uptime.seconds) }) : t('home.launched', { date: launchDateText }) }}
-            </p>
+            <time class="blog-stat-value text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl" :datetime="now?.toISOString()">
+              {{ now?.toTimeString().slice(0, 8) ?? '—' }}
+            </time>
+            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ now ? dateFormat.format(now) : '—' }}</p>
           </div>
-
-          <NuxtLinkLocale to="/library" class="blog-stat-card is-link flex flex-col justify-between gap-2.5 p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out bg-canvas">
-            <div class="blog-stat-top flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
-              <span>{{ t('home.libraryStats') }}</span>
-              <span class="blog-stat-icon inline-grid size-7 place-items-center rounded-full transition-colors duration-150"><FileText :size="14" aria-hidden="true" /></span>
-            </div>
-            <p class="blog-stat-value m-0 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-              {{ siteArticleStats.totalArticles }}<span class="blog-stat-unit ml-1 text-xs font-normal text-ink-muted">{{ t('unit.articles', siteArticleStats.totalArticles) }}</span>
-            </p>
-            <p class="blog-stat-sub blog-stat-sub-link m-0 text-xs tabular-nums text-ink-muted flex items-center justify-between gap-2">
-              <span>{{ t('home.taxonomy', { categories: siteArticleStats.totalCategories, tags: siteArticleStats.totalTags }) }}</span>
-              <ArrowUpRight :size="13" class="blog-stat-arrow shrink-0 transition-[opacity,color] duration-150" aria-hidden="true" />
-            </p>
-          </NuxtLinkLocale>
-
-          <NuxtLinkLocale to="/notes" class="blog-stat-card is-link flex flex-col justify-between gap-2.5 p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out bg-canvas">
-            <div class="blog-stat-top flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
-              <span>{{ t('home.noteStats') }}</span>
-              <span class="blog-stat-icon inline-grid size-7 place-items-center rounded-full transition-colors duration-150"><Feather :size="14" aria-hidden="true" /></span>
-            </div>
-            <p class="blog-stat-value m-0 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-              {{ noteTotalCount }}<span class="blog-stat-unit ml-1 text-xs font-normal text-ink-muted">{{ t('unit.notes', noteTotalCount) }}</span>
-            </p>
-            <p class="blog-stat-sub blog-stat-sub-link m-0 text-xs tabular-nums text-ink-muted flex items-center justify-between gap-2">
-              <span>{{ t('home.activity', { tags: noteActiveTagCount, date: latestNoteDate }) }}</span>
-              <ArrowUpRight :size="13" class="blog-stat-arrow shrink-0 transition-[opacity,color] duration-150" aria-hidden="true" />
-            </p>
-          </NuxtLinkLocale>
-
-          <NuxtLinkLocale to="/friends" class="blog-stat-card is-link flex flex-col justify-between gap-2.5 p-4 rounded-card border transition-[border-color,box-shadow] duration-200 ease-out bg-canvas">
-            <div class="blog-stat-top flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
-              <span>{{ t('home.friendStats') }}</span>
-              <span class="blog-stat-icon inline-grid size-7 place-items-center rounded-full transition-colors duration-150"><Users :size="14" aria-hidden="true" /></span>
-            </div>
-            <p class="blog-stat-value m-0 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-              {{ friendTotalCount }}<span class="blog-stat-unit ml-1 text-xs font-normal text-ink-muted">{{ t('unit.friends', friendTotalCount) }}</span>
-            </p>
-            <p class="blog-stat-sub blog-stat-sub-link m-0 text-xs tabular-nums text-ink-muted flex items-center justify-between gap-2">
-              <span>{{ t('home.groups', { count: friendGroupCount }) }}</span>
-              <ArrowUpRight :size="13" class="blog-stat-arrow shrink-0 transition-[opacity,color] duration-150" aria-hidden="true" />
-            </p>
-          </NuxtLinkLocale>
-        </div>
-
-        <HomeStatsCharts :note-total-words="noteTotalWords" />
+        </HomeStatsCharts>
       </section>
 
       <!-- 本站技术栈 -->
@@ -195,44 +149,30 @@ import {
   ArrowDown,
   ArrowUpRight,
   BookOpen,
+  CalendarClock,
   Code2,
   Eye,
-  Feather,
-  FileText,
-  Type,
-  Users,
+  TrendingUp,
   Zap
 } from 'lucide-vue-next'
 import pkg from '../../package.json'
-import { defaultSiteHeroImage, notes, resolveSiteHeroImage } from '~/utils/content'
-import { siteArticleStats } from '~/utils/articles'
+import { defaultSiteHeroImage, resolveSiteHeroImage } from '~/utils/content'
 
-const { t, n } = useI18n()
-const { siteConfig, siteGitHubLink, friends } = useBlogContent()
+const { t, n, locale } = useI18n()
+const { siteConfig, siteGitHubLink } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
-const { uptime, views, visitors, ready } = useSiteMetrics()
+const { uptime, views, visitors, ready, now, dailyViews, dailyAverage, recentTotal } = useSiteMetrics()
+const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }))
 const defaultHeroImage = resolveAsset(defaultSiteHeroImage)
 const heroPortrait = ref(resolveSiteHeroImage(baseURL, siteConfig.value))
 watch(siteConfig, config => { heroPortrait.value = resolveSiteHeroImage(baseURL, config) })
 const heroImage = useTemplateRef<HTMLImageElement>('heroImage')
-const launchDateText = computed(() => siteConfig.value.launchedAt.slice(0, 10))
 
 onMounted(() => {
   // 预渲染的图片可能在 Vue 绑定错误事件之前已经加载失败。
   if (heroImage.value?.complete && !heroImage.value.naturalWidth) restoreHeroImage()
 })
-
-// 碎碎念与友链实时统计
-const noteTotalCount = notes.length
-const noteActiveTagCount = new Set(notes.map(item => item.tag)).size
-const noteTotalWords = notes.reduce((sum, item) => sum + item.wordCount, 0)
-const latestNoteDate = notes[0]?.date ?? '—'
-
-const friendTotalCount = computed(() => friends.value.length)
-const friendGroupCount = computed(() => new Set(friends.value.map(item => item.group)).size)
-
-const siteTotalWords = computed(() => siteArticleStats.totalWords + noteTotalWords)
 
 function formatPkgVersion(raw?: string) {
   if (!raw) return 'latest'
@@ -365,27 +305,9 @@ Section 2：站点统计
   box-shadow: 0 0 0 4px var(--ui-hover-ring-fill-strong), 0 0 0 5px var(--ui-hover-ring-edge-strong);
 }
 
-.blog-stat-card.is-link:hover {
-  border-color: color-mix(in srgb, var(--ui-accent) 32%, var(--ui-border-strong));
-}
-
 .blog-stat-icon {
   color: var(--ui-ink-secondary);
   background-color: var(--ui-bar-bg);
-}
-
-.blog-stat-card.is-link:hover .blog-stat-icon {
-  background-color: var(--ui-accent-soft);
-  color: var(--ui-accent-ink);
-}
-
-.blog-stat-arrow {
-  opacity: 50%;
-}
-
-.blog-stat-card.is-link:hover .blog-stat-arrow {
-  color: var(--ui-accent-ink);
-  opacity: 1;
 }
 
 /* =========================================================

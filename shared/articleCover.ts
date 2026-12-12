@@ -2,7 +2,7 @@
 export const coverMaxBytes = 20 * 1024 * 1024
 export const coverSizes = ['1536x1024', '1536x864', '1024x1024', '1024x1536'] as const
 export const coverFolderPattern = /^[a-zA-Z0-9_-]{0,48}$/
-export const coverModelPattern = /^[a-zA-Z0-9._:/-]{0,128}$/
+export { modelIdPattern as coverModelPattern } from './articleAssistant'
 export interface CoverDomains {
   custom: string
   bucket: string

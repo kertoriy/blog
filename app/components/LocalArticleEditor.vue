@@ -1,16 +1,9 @@
 <template>
-  <div
-    ref="editorRoot" tabindex="-1" :inert="leaving || cancelling" class="new-article outline-none w-full min-w-0 scroll-mt-5 max-[52rem]:scroll-mt-17"
-    :class="{ 'flex flex-col pt-1 pb-3 sm:pb-6': !showArticle }"
-  >
-    <PageToolbar v-if="!showArticle" floating class="mb-3">
+  <div :inert="leaving || cancelling" class="new-article w-full min-w-0">
+    <PageToolbar v-if="!ready" floating class="mb-3">
       <NuxtLinkLocale to="/library" class="ui-floating-btn">
         <ArrowLeft :size="14" aria-hidden="true" />{{ t('editor.back') }}
       </NuxtLinkLocale>
-      <span v-if="ready" role="status" class="min-w-0 truncate text-xs text-ink-muted" :title="saveStatus">{{ saveStatus }}</span>
-      <button v-if="ready" type="button" class="ui-floating-btn disabled:opacity-50" :disabled="!canCancel" @click="cancelChanges">
-        <RotateCcw :size="14" aria-hidden="true" />{{ t('editor.cancelChanges') }}
-      </button>
     </PageToolbar>
 
     <!-- 写入异常在长文中也要可见，失败时留在原处，允许继续编辑和复制。 -->
@@ -20,122 +13,137 @@
       <button v-else-if="writeFailed" type="button" class="ui-btn" :disabled="saving" @click="flushChanges">{{ t('editor.retry') }}</button>
     </div>
     <p v-if="!ready && !loadFailed" role="status">{{ t('editor.loading') }}</p>
-    <template v-if="ready && step === 0">
-      <section
-        ref="infoPanel" tabindex="-1" :aria-label="t('editor.infoStep')"
-        class="new-fields grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2 rounded-3xl border border-border bg-canvas p-2.5 outline-none @xl/blog-content:gap-x-3 @xl/blog-content:p-3"
-      >
-        <label for="article-title"><Type :size="15" aria-hidden="true" />{{ t('editor.title') }}</label>
-        <input id="article-title" v-model="form.title" type="text" maxlength="160" :placeholder="t('editor.titleHint')">
-
-        <label for="article-summary"><AlignLeft :size="15" aria-hidden="true" />{{ t('editor.summary') }}</label>
-        <input id="article-summary" v-model="form.summary" type="text" maxlength="500" :placeholder="t('editor.summaryHint')">
-
-        <label for="article-slug"><Link2 :size="15" aria-hidden="true" />{{ t('editor.slug') }}</label>
-        <div class="relative min-w-0">
-          <input
-            id="article-slug" v-model="form.slug" :readonly="slugLocked" maxlength="100" spellcheck="false"
-            :placeholder="t('editor.slugHint')" :title="t(slugLocked ? 'editor.fixedSlug' : 'editor.slugHelp')"
-            :aria-description="t(slugLocked ? 'editor.fixedSlug' : 'editor.slugHelp')"
-          >
-          <LockKeyhole v-if="slugLocked" :size="15" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-        </div>
-
-        <label for="article-date"><CalendarDays :size="15" aria-hidden="true" />{{ t('editor.date') }}</label>
-        <input id="article-date" v-model="form.date" type="date">
-
-        <label for="article-category"><Folder :size="15" aria-hidden="true" />{{ t('editor.category') }}</label>
-        <input id="article-category" v-model="form.category" maxlength="80" :placeholder="t('editor.essay')">
-
-        <label for="article-tags"><Tags :size="15" aria-hidden="true" />{{ t('chart.tags') }}</label>
-        <input id="article-tags" v-model="form.tags" maxlength="500" :placeholder="t('editor.tagsHint')">
-
-        <label for="cover-upload">
-          <ImageIcon :size="15" aria-hidden="true" />{{ t('editor.cover') }}
-        </label>
-        <ArticleCoverPicker v-model="form.cover" v-model:busy="coverBusy" :title="form.title" :summary="form.summary" />
-      </section>
-
-      <div class="grid grow place-items-center pt-6">
-        <button
-          type="button" class="ui-btn-primary h-10 min-w-30 disabled:opacity-50"
-          :disabled="cancelling || coverBusy" @click="goToStep(1)"
-        >
-          {{ t(slug ? 'editor.edit' : 'editor.nextStep') }}<ArrowRight :size="16" aria-hidden="true" />
-        </button>
-      </div>
-    </template>
-
-    <!-- 与阅读页共用完整详情。切换信息表单只卸载视图，正文、选区和撤销历史由同一个 Tiptap 实例持有。 -->
+    <!-- 正文和文章信息共享同一份草稿。切换右栏只改变可见区域，保留正文选区、撤销栈和待保存的输入。 -->
     <ArticleDetail
-      v-if="showArticle" :article="currentArticle" editing
+      v-if="ready" :article="currentArticle" editing
       :resolve-heading="sourceMode ? undefined : resolveEditorHeading"
     >
-      <template #actions>
+      <template #info>
+        <section :aria-label="t('editor.infoStep')" class="flex min-h-0 flex-1 flex-col">
+          <div class="@container/fields min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-1">
+            <div class="new-fields grid grid-cols-1 gap-4 @xs/fields:grid-cols-2">
+              <div class="grid min-w-0 gap-1.5 @xs/fields:col-span-2">
+                <label for="article-title"><Type :size="15" aria-hidden="true" />{{ t('editor.title') }}</label>
+                <input id="article-title" v-model="form.title" maxlength="160" :placeholder="t('editor.titleHint')">
+              </div>
+              <div class="grid min-w-0 gap-1.5 @xs/fields:col-span-2">
+                <label for="article-summary"><AlignLeft :size="15" aria-hidden="true" />{{ t('editor.summary') }}</label>
+                <textarea id="article-summary" v-model="form.summary" rows="2" maxlength="500" :placeholder="t('editor.summaryHint')"
+                  class="w-full resize-y rounded-2xl border border-border bg-surface px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-muted" />
+              </div>
+              <div class="grid min-w-0 gap-1.5 @xs/fields:col-span-2">
+                <label for="article-slug"><Link2 :size="15" aria-hidden="true" />{{ t('editor.slug') }}</label>
+                <div class="relative min-w-0">
+                  <input id="article-slug" v-model="form.slug" :readonly="slugLocked" maxlength="100" spellcheck="false"
+                    :placeholder="t('editor.slugHint')" :title="t(slugLocked ? 'editor.fixedSlug' : 'editor.slugHelp')"
+                    :aria-description="t(slugLocked ? 'editor.fixedSlug' : 'editor.slugHelp')">
+                  <LockKeyhole v-if="slugLocked" :size="14" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+                </div>
+              </div>
+              <div class="grid min-w-0 gap-1.5">
+                <label for="article-date"><CalendarDays :size="15" aria-hidden="true" />{{ t('editor.date') }}</label>
+                <input id="article-date" v-model="form.date" type="date">
+              </div>
+              <div class="grid min-w-0 gap-1.5">
+                <label for="article-category"><Folder :size="15" aria-hidden="true" />{{ t('editor.category') }}</label>
+                <input id="article-category" v-model="form.category" maxlength="80" :placeholder="t('editor.essay')">
+              </div>
+              <div class="grid min-w-0 gap-1.5 @xs/fields:col-span-2">
+                <label for="article-tags"><Tags :size="15" aria-hidden="true" />{{ t('chart.tags') }}</label>
+                <input id="article-tags" v-model="form.tags" maxlength="500" :placeholder="t('editor.tagsHint')">
+              </div>
+              <div class="grid min-w-0 gap-1.5 @xs/fields:col-span-2">
+                <label for="cover-upload"><ImageIcon :size="15" aria-hidden="true" />{{ t('editor.cover') }}</label>
+                <ArticleCoverPicker v-model="form.cover" v-model:busy="coverBusy" :title="form.title" :summary="form.summary" />
+              </div>
+            </div>
+          </div>
+          <footer class="mt-3 shrink-0 border-t border-border px-1 pt-3">
+            <p role="status" class="mb-2 text-xs leading-relaxed text-ink-muted">{{ saveStatus }}</p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <NuxtLinkLocale :to="backTo" class="ui-btn h-8 px-3 text-xs">
+                <ArrowLeft :size="14" aria-hidden="true" />{{ t(slug ? 'article.back' : 'editor.back') }}
+              </NuxtLinkLocale>
+              <button v-if="canCancel" type="button" class="ui-btn h-8 px-3 text-xs" @click="cancelChanges">
+                <RotateCcw :size="14" aria-hidden="true" />{{ t('editor.cancelChanges') }}
+              </button>
+            </div>
+          </footer>
+        </section>
+      </template>
+      <template #assistant>
+        <ArticleWritingPanel :title="form.title" :session="assistant" />
+      </template>
+      <template #actions="{ inPanel, openInfo }">
         <NuxtLinkLocale
-          :to="slug ? { name: 'library-slug', params: { slug } } : '/library'"
-          class="ui-floating-btn @max-xl/blog-content:w-8 @max-xl/blog-content:px-0"
+          :to="backTo"
+          :class="{ 'ui-floating-btn @max-xl/article-overlay:w-8 @max-xl/article-overlay:px-0': !inPanel }"
           :title="t(slug ? 'article.back' : 'editor.back')"
         >
           <ArrowLeft :size="14" aria-hidden="true" />
-          <span class="@max-xl/blog-content:sr-only">{{ t(slug ? 'article.back' : 'editor.back') }}</span>
+          <span class="@max-xl/article-overlay:sr-only">{{ t(slug ? 'article.back' : 'editor.back') }}</span>
         </NuxtLinkLocale>
         <button
-          type="button" class="ui-floating-btn @max-xl/blog-content:w-8 @max-xl/blog-content:px-0"
-          :title="t('editor.infoStep')" @click="goToStep(0)"
+          type="button" :class="{ 'ui-floating-btn @max-xl/article-overlay:w-8 @max-xl/article-overlay:px-0': !inPanel }"
+          :title="t('editor.infoStep')" @click="openInfo"
         >
           <FileText :size="14" aria-hidden="true" />
-          <span class="@max-xl/blog-content:sr-only">{{ t('editor.infoStep') }}</span>
+          <span class="@max-xl/article-overlay:sr-only">{{ t('editor.infoStep') }}</span>
         </button>
       </template>
-      <template #tools>
+      <template #tools="{ inRail }">
         <button
-          v-if="sourceMode" type="button" class="ui-floating-btn max-w-full @max-sm/blog-content:px-2"
+          v-if="sourceMode" type="button" class="ui-floating-btn max-w-full @max-sm/article-overlay:px-2"
           :title="t('editor.sourceMode')" @click="toggleSource"
         >
-          <CodeXml :size="15" class="shrink-0 @max-xs/blog-content:hidden" aria-hidden="true" />
+          <CodeXml :size="15" class="shrink-0 @max-xs/article-overlay:hidden" aria-hidden="true" />
           <span class="truncate">{{ t(editingSource ? 'editor.preview' : 'editor.markdown') }}</span>
         </button>
-        <ArticleToolbar v-else-if="editor" :label="t('editor.format')">
-          <button type="button" :title="t('editor.paragraph')" :aria-label="t('editor.paragraph')" :aria-pressed="editor.isActive('paragraph')" @click="editor.chain().focus().setParagraph().run()"><Pilcrow :size="16" /></button>
-          <button v-for="heading in headings" :key="heading.level" type="button" :title="t('editor.heading', { level: heading.level })" :aria-label="t('editor.heading', { level: heading.level })" :aria-pressed="editor.isActive('heading', { level: heading.level })" @click="editor.chain().focus().toggleHeading({ level: heading.level }).run()">
-            <component :is="heading.icon" :size="17" />
-          </button>
-          <span class="mx-1.5 h-5 w-px bg-border" aria-hidden="true" />
-          <button type="button" :title="t('editor.bold')" :aria-label="t('editor.bold')" :aria-pressed="editor.isActive('bold')" @click="editor.chain().focus().toggleBold().run()"><Bold :size="16" /></button>
-          <button type="button" :title="t('editor.italic')" :aria-label="t('editor.italic')" :aria-pressed="editor.isActive('italic')" @click="editor.chain().focus().toggleItalic().run()"><Italic :size="16" /></button>
-          <button type="button" :title="t('editor.strike')" :aria-label="t('editor.strike')" :aria-pressed="editor.isActive('strike')" @click="editor.chain().focus().toggleStrike().run()"><Strikethrough :size="16" /></button>
-          <button type="button" :title="t('editor.inlineCode')" :aria-label="t('editor.inlineCode')" :aria-pressed="editor.isActive('code')" @click="editor.chain().focus().toggleCode().run()"><Code :size="16" /></button>
-          <button type="button" :title="t('editor.link')" :aria-label="t('editor.link')" :aria-pressed="editor.isActive('link')" @click="editLink"><Link2 :size="16" /></button>
-          <button type="button" :title="t('editor.unlink')" :aria-label="t('editor.unlink')" :disabled="!editor.isActive('link')" @click="editor.chain().focus().extendMarkRange('link').unsetLink().run()"><Unlink :size="16" /></button>
-          <span class="mx-1.5 h-5 w-px bg-border" aria-hidden="true" />
-          <button type="button" :title="t('editor.bullets')" :aria-label="t('editor.bullets')" :aria-pressed="editor.isActive('bulletList')" @click="editor.chain().focus().toggleBulletList().run()"><List :size="16" /></button>
-          <button type="button" :title="t('editor.ordered')" :aria-label="t('editor.ordered')" :aria-pressed="editor.isActive('orderedList')" @click="editor.chain().focus().toggleOrderedList().run()"><ListOrdered :size="16" /></button>
-          <button type="button" :title="t('editor.quote')" :aria-label="t('editor.quote')" :aria-pressed="editor.isActive('blockquote')" @click="editor.chain().focus().toggleBlockquote().run()"><Quote :size="16" /></button>
-          <button type="button" :title="t('editor.code')" :aria-label="t('editor.code')" :aria-pressed="editor.isActive('codeBlock')" @click="editor.chain().focus().toggleCodeBlock().run()"><CodeXml :size="16" /></button>
-          <button type="button" :title="t('editor.rule')" :aria-label="t('editor.rule')" @click="editor.chain().focus().setHorizontalRule().run()"><Minus :size="16" /></button>
-          <span class="mx-1.5 h-5 w-px bg-border" aria-hidden="true" />
-          <button type="button" :title="t('editor.undo')" :aria-label="t('editor.undo')" :disabled="!editor.can().undo()" @click="editor.chain().focus().undo().run()"><Undo2 :size="16" /></button>
-          <button type="button" :title="t('editor.redo')" :aria-label="t('editor.redo')" :disabled="!editor.can().redo()" @click="editor.chain().focus().redo().run()"><Redo2 :size="16" /></button>
+        <ArticleToolbar v-else-if="editor" :label="t('editor.format')" :wrapped="inRail">
+          <div class="article-tool-group" role="group" :aria-label="t('editor.paragraphTools')">
+            <button type="button" :title="t('editor.paragraph')" :aria-label="t('editor.paragraph')" :aria-pressed="editor.isActive('paragraph')" @click="editor.chain().focus().setParagraph().run()"><Pilcrow :size="16" /></button>
+            <button v-for="heading in headings" :key="heading.level" type="button" :title="t('editor.heading', { level: heading.level })" :aria-label="t('editor.heading', { level: heading.level })" :aria-pressed="editor.isActive('heading', { level: heading.level })" @click="editor.chain().focus().toggleHeading({ level: heading.level }).run()">
+              <component :is="heading.icon" :size="17" />
+            </button>
+          </div>
+          <div class="article-tool-group" role="group" :aria-label="t('editor.inlineTools')">
+            <button type="button" :title="t('editor.bold')" :aria-label="t('editor.bold')" :aria-pressed="editor.isActive('bold')" @click="editor.chain().focus().toggleBold().run()"><Bold :size="16" /></button>
+            <button type="button" :title="t('editor.italic')" :aria-label="t('editor.italic')" :aria-pressed="editor.isActive('italic')" @click="editor.chain().focus().toggleItalic().run()"><Italic :size="16" /></button>
+            <button type="button" :title="t('editor.strike')" :aria-label="t('editor.strike')" :aria-pressed="editor.isActive('strike')" @click="editor.chain().focus().toggleStrike().run()"><Strikethrough :size="16" /></button>
+            <button type="button" :title="t('editor.inlineCode')" :aria-label="t('editor.inlineCode')" :aria-pressed="editor.isActive('code')" @click="editor.chain().focus().toggleCode().run()"><Code :size="16" /></button>
+            <button type="button" :title="t('editor.link')" :aria-label="t('editor.link')" :aria-pressed="editor.isActive('link')" @click="editLink"><Link2 :size="16" /></button>
+            <button type="button" :title="t('editor.unlink')" :aria-label="t('editor.unlink')" :disabled="!editor.isActive('link')" @click="editor.chain().focus().extendMarkRange('link').unsetLink().run()"><Unlink :size="16" /></button>
+          </div>
+          <div class="article-tool-group article-block-tools" role="group" :aria-label="t('editor.blockTools')">
+            <button type="button" :title="t('editor.bullets')" :aria-label="t('editor.bullets')" :aria-pressed="editor.isActive('bulletList')" @click="editor.chain().focus().toggleBulletList().run()"><List :size="16" /></button>
+            <button type="button" :title="t('editor.ordered')" :aria-label="t('editor.ordered')" :aria-pressed="editor.isActive('orderedList')" @click="editor.chain().focus().toggleOrderedList().run()"><ListOrdered :size="16" /></button>
+            <button type="button" :title="t('editor.quote')" :aria-label="t('editor.quote')" :aria-pressed="editor.isActive('blockquote')" @click="editor.chain().focus().toggleBlockquote().run()"><Quote :size="16" /></button>
+            <button type="button" :title="t('editor.code')" :aria-label="t('editor.code')" :aria-pressed="editor.isActive('codeBlock')" @click="editor.chain().focus().toggleCodeBlock().run()"><CodeXml :size="16" /></button>
+            <button type="button" :title="t('editor.rule')" :aria-label="t('editor.rule')" @click="editor.chain().focus().setHorizontalRule().run()"><Minus :size="16" /></button>
+          </div>
+          <div class="article-tool-group article-history-tools" role="group" :aria-label="t('editor.historyTools')">
+            <button type="button" :title="t('editor.undo')" :aria-label="t('editor.undo')" :disabled="!editor.can().undo()" @click="editor.chain().focus().undo().run()"><Undo2 :size="16" /></button>
+            <button type="button" :title="t('editor.redo')" :aria-label="t('editor.redo')" :disabled="!editor.can().redo()" @click="editor.chain().focus().redo().run()"><Redo2 :size="16" /></button>
+          </div>
         </ArticleToolbar>
       </template>
       <template #status>
         <span
           role="status" :title="saveStatus"
-          class="article-save-status pointer-events-auto inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border/85 bg-canvas/85 px-3 text-xs whitespace-nowrap text-ink-muted shadow-xs backdrop-blur-md @max-4xl/blog-content:w-8 @max-4xl/blog-content:px-0 @max-sm/blog-content:sr-only"
+          class="article-save-status pointer-events-auto inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full border border-border/85 bg-canvas/85 px-3 text-xs whitespace-nowrap text-ink-muted shadow-xs backdrop-blur-md @max-4xl/article-overlay:w-8 @max-4xl/article-overlay:px-0 @max-sm/article-overlay:sr-only"
         >
           <CircleAlert v-if="writeFailed || conflict" :size="15" class="text-amber-500" aria-hidden="true" />
           <LoaderCircle v-else-if="saving || cancelling" :size="15" class="animate-spin" aria-hidden="true" />
           <FilePenLine v-else-if="dirty || !revision" :size="15" aria-hidden="true" />
           <CircleCheck v-else :size="15" aria-hidden="true" />
-          <span class="@max-4xl/blog-content:sr-only">{{ saveStatus }}</span>
+          <span class="@max-4xl/article-overlay:sr-only">{{ saveStatus }}</span>
         </span>
         <button
-          type="button" class="ui-floating-btn disabled:opacity-50 @max-2xl/blog-content:w-8 @max-2xl/blog-content:px-0"
+          type="button" class="ui-floating-btn disabled:opacity-50 @max-2xl/article-overlay:w-8 @max-2xl/article-overlay:px-0"
           :title="t('editor.cancelChanges')" :disabled="!canCancel" @click="cancelChanges"
         >
           <RotateCcw :size="14" aria-hidden="true" />
-          <span class="@max-2xl/blog-content:sr-only">{{ t('editor.cancelChanges') }}</span>
+          <span class="@max-2xl/article-overlay:sr-only">{{ t('editor.cancelChanges') }}</span>
         </button>
       </template>
       <template v-if="!sourceMode || editingSource" #body>
@@ -146,7 +154,7 @@
             class="block min-h-40 w-full resize-y bg-transparent font-mono text-sm leading-loose text-ink"
             :aria-label="t('editor.markdown')"
             :aria-description="t('editor.sourceMode')" @scroll.passive="syncBodyScroll"
-            @focus="syncCaret" @selectionchange="syncCaret" @input="syncCaret" @blur="caret = null"
+            @focus="syncCaret" @select="assistant.syncSelection" @selectionchange="syncCaret" @input="syncCaret" @blur="caret = null"
           />
           <footer class="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border py-2 text-xs text-ink-muted tabular-nums">
             <div class="flex items-center gap-2">
@@ -172,39 +180,20 @@
 import { EditorContent, useEditor, type EditorEvents } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
+import ImageExtension from '@tiptap/extension-image'
 import {
-  AlignLeft, ArrowLeft, ArrowRight, Bold, CalendarDays, CircleAlert, CircleCheck, Code, CodeXml, FilePenLine, FileText, Folder,
+  AlignLeft, ArrowLeft, Bold, CalendarDays, CircleAlert, CircleCheck, Code, CodeXml, FilePenLine, FileText, Folder,
   Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Image as ImageIcon, Italic, Link2, List,
   ListOrdered, LoaderCircle, LockKeyhole, Minus, Pilcrow, Quote, Redo2, RotateCcw, Strikethrough, Tags, Type, Undo2, Unlink
 } from 'lucide-vue-next'
 import type { RouteLocationNormalized } from 'vue-router'
 import { createBlogArticle, getArticleBySlug } from '~/utils/articles'
 import { renderMarkdown, type ParsedFrontmatter, type TocHeading } from '~/utils/markdown'
-import { articleScrollHost } from '~/utils/sheetScroll'
 
 const props = defineProps<{ slug?: string }>()
 
 const { t, n, locale } = useI18n()
-// 已有文章直接进入原版式正文。新文章先填写标题、标识等必要信息。
-const step = ref<0 | 1>(props.slug ? 1 : 0)
-const editorRoot = useTemplateRef<HTMLDivElement>('editorRoot')
-const infoPanel = useTemplateRef<HTMLElement>('infoPanel')
-let bodyOffset = 0
-
-async function goToStep(next: 0 | 1) {
-  const sheet = editorRoot.value?.closest('.blog-sheet')
-  // 返回正文时恢复切换前的位置。焦点落在容器上，避免自动唤起手机键盘。
-  if (next === 0) bodyOffset = sheet?.scrollTop || window.scrollY
-  step.value = next
-  await nextTick()
-  const panel = next === 0 ? infoPanel.value : editorRoot.value
-  panel?.focus({ preventScroll: true })
-  if (next === 0) editorRoot.value?.scrollIntoView({ block: 'start' })
-  else {
-    await nextTick()
-    articleScrollHost(editorRoot.value).scrollTo({ top: bodyOffset, behavior: 'instant' })
-  }
-}
+const backTo = computed(() => props.slug ? { name: 'library-slug' as const, params: { slug: props.slug } } : '/library')
 
 const headings = [
   { level: 1, icon: Heading1 }, { level: 2, icon: Heading2 }, { level: 3, icon: Heading3 },
@@ -228,7 +217,6 @@ let cancelled = false
 const writeFailed = ref(false)
 const endpoint = useRuntimeConfig().app.baseURL + 'api/local/articles'
 const ready = ref(false)
-const showArticle = computed(() => ready.value && step.value === 1)
 const loadFailed = ref(false)
 const conflict = ref(false)
 const revision = ref('')
@@ -245,6 +233,7 @@ const bodyPosition = computed(() => {
 })
 
 function syncCaret() {
+  assistant.syncSelection()
   const input = markdownInput.value
   if (!input || document.activeElement !== input) return
   // 按原文换行定位，软换行不另算一行。反向选中时，光标在选区起点。
@@ -308,7 +297,8 @@ function articleMarkdown(current: EditorEvents['update']['editor']) {
 }
 
 const editor = useEditor({
-  extensions: [StarterKit.configure({ link: { openOnClick: false }, trailingNode: { notAfter: ['heading'] } }), Markdown],
+  extensions: [StarterKit.configure({ link: { openOnClick: false }, trailingNode: { notAfter: ['heading'] } }),
+    ImageExtension.configure({ HTMLAttributes: { class: 'md-image' } }), Markdown],
   content: '',
   contentType: 'markdown',
   editorProps: {
@@ -325,6 +315,9 @@ const editor = useEditor({
   },
   onUpdate: ({ editor: current }) => { body.value = articleMarkdown(current) }
 })
+
+const assistant = useArticleAssistant(editor, body, sourceMode, editingSource, markdownInput,
+  () => !ready.value || cancelling.value || leaving.value || conflict.value)
 
 // 标签原样保留时不能按逗号拆分，预览和实际保存必须使用同一份数组。
 const articleTags = computed(() => {
@@ -605,15 +598,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-/* 让「下一步」居中占用表单下方的余量。短屏时内容自然撑开，按钮不会挡住封面操作。 */
-.blog-content:has(> .new-article) {
-  display: flex;
-}
-@media (width < 52rem) {
-  .blog-content:has(> .new-article) {
-    min-height: calc(100dvh - 58px);
-  }
-}
 .new-fields label {
   display: inline-flex;
   align-items: center;
@@ -645,14 +629,14 @@ onBeforeUnmount(() => {
 /* 已有文章的标识可选中复制，长文本在右侧锁图标前截断。 */
 .new-fields #article-slug[readonly] { padding-right: 2.5rem; }
 .new-fields input:hover { border-color: var(--ui-border-strong); }
-.new-article .new-fields input:focus {
+.new-article .new-fields :is(input, #article-summary):focus {
   outline: none;
   border-color: var(--ui-accent);
   background: var(--ui-canvas);
   box-shadow: 0 0 0 3px var(--ui-accent-soft);
   text-overflow: clip;
 }
-@container blog-content (width < 24rem) {
+@container fields (width < 18rem) {
   .new-fields label { font-size: 0.75rem; }
   .new-fields label svg { display: none; }
   .new-fields input { padding-inline: 0.625rem; }

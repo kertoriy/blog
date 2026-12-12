@@ -1,5 +1,6 @@
 import { createError, defineEventHandler, getHeader, getMethod, readRawBody, setHeader } from 'h3'
 import { coverMaxBytes, type CoverStatus } from '../shared/articleCover'
+import { assistantModels } from './assistantModels'
 import { generateCover, generationRequest, imageConfig } from './coverGeneration'
 import { cosConfig, uploadCover } from './coverStorage'
 import { assertLocalRequest, readLocalRequest } from './localRequest'
@@ -19,10 +20,13 @@ export default defineEventHandler(async event => {
       }
       const bytes = await readRawBody(event, false)
       if (bytes?.length !== length) throw createError({ statusCode: 400, message: '封面数据不完整' })
-      return await uploadCover(bytes, getHeader(event, 'x-cover-folder') || '', controller.signal)
+      const usage = getHeader(event, 'x-article-image') === 'body' ? 'body' : 'cover'
+      const folder = usage === 'body' ? 'article-images' : getHeader(event, 'x-cover-folder') || ''
+      return await uploadCover(bytes, folder, controller.signal, usage)
     }
 
     const input = await readLocalRequest(event, ['POST'], 32 * 1024)
+    if (input.action === 'models') return assistantModels(imageConfig())
     if (input.action === 'status') {
       const image = imageConfig()
       const cos = cosConfig()
