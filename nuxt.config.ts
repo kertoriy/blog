@@ -130,6 +130,12 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    server: {
+      watch: {
+        // 原子保存会先创建临时文件；它们不是页面资源，不应触发 Vite 整页刷新。
+        ignored: ['**/app/content/**/*.md.editing', '**/app/content/**/*.yaml.editing', '**/app/content/articles/*.creating']
+      }
+    },
     plugins: [
       tailwindcss(),
       {

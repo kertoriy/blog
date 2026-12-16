@@ -46,7 +46,7 @@
 :root[data-theme="dark"] {
   --ui-chrome: #09090b;
   --ui-canvas: #16131a;
-  --ui-article-canvas: #1e1f22;
+  --ui-article-canvas: var(--ui-canvas);
   --ui-surface-subtle: #1f1b24;
   --ui-surface-hover: #28242e;
   --ui-pill-active: rgb(145 71 255 / 0.16);
@@ -92,7 +92,6 @@
 :root[data-theme="light"] {
   --ui-chrome: #f3f3f5;
   --ui-canvas: #ffffff;
-  --ui-article-canvas: #f9fafb;
   --ui-surface-subtle: #f9f9f9;
   --ui-surface-hover: #f3f3f5;
   --ui-pill-active: rgb(130 56 245 / 0.1);
