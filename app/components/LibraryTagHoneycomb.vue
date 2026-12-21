@@ -94,7 +94,7 @@
               </span>
             </div>
 
-            <!-- 可交互六边形筛选节点（标签 / 分类） -->
+            <!-- 可交互的标签筛选节点 -->
             <button
               v-else
               type="button"
@@ -157,16 +157,14 @@ import {
   Layers,
   RotateCcw,
   Sparkles,
-  Tag,
   Workflow,
   X
 } from 'lucide-vue-next'
-import { articles, siteArticleStats } from '~/utils/articles'
+import { siteArticleStats } from '~/utils/articles'
 
 const { t, locale } = useI18n()
 
 const props = defineProps<{
-  activeCategory: string
   selectedTags: string[]
   activeSort: 'latest' | 'title'
   hasActiveFilter: boolean
@@ -176,7 +174,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'toggle-tag', tag: string): void
-  (e: 'toggle-category', category: string): void
   (e: 'update:sort', sort: 'latest' | 'title'): void
   (e: 'reset'): void
   (e: 'close'): void
@@ -184,7 +181,7 @@ const emit = defineEmits<{
 
 interface FilterHexCell {
   id: string
-  kind: 'ambient' | 'tag' | 'category' | 'hub'
+  kind: 'ambient' | 'tag' | 'hub'
   label: string
   meta: string
   value: string
@@ -219,21 +216,13 @@ const RING_SLOTS: ReadonlyArray<readonly [number, number]> = [
   [1, 3], [1, 8], [2, 3], [2, 9], [3, 3], [3, 8]
 ]
 
-const selectedCount = computed(() =>
-  props.selectedTags.length + (props.activeCategory !== '全部内容' ? 1 : 0)
-)
+const selectedCount = computed(() => props.selectedTags.length)
 
 const honeycombRows = computed<FilterHexCell[][]>(() => {
-  const tagCounts = new Map<string, number>()
-  for (const article of articles) {
-    for (const tag of article.tags) {
-      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
-    }
-  }
-
-  const tagCells: FilterHexCell[] = Array.from(tagCounts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], locale.value))
-    .map(([name, count]) => ({
+  const interactiveCells: FilterHexCell[] = [...siteArticleStats.tags]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, locale.value))
+    .slice(0, RING_SLOTS.length)
+    .map(({ name, count }) => ({
       id: `tag-${name}`,
       kind: 'tag',
       label: name,
@@ -241,17 +230,6 @@ const honeycombRows = computed<FilterHexCell[][]>(() => {
       value: name,
       icon: iconMap[name] ?? Hash
     }))
-
-  const categoryCells: FilterHexCell[] = siteArticleStats.categories.map(cat => ({
-    id: `cat-${cat.name}`,
-    kind: 'category',
-    label: cat.name,
-    meta: t('library.categoryCount', { count: cat.count }),
-    value: cat.name,
-    icon: iconMap[cat.name] ?? Tag
-  }))
-
-  const interactiveCells = [...tagCells, ...categoryCells].slice(0, RING_SLOTS.length)
 
   const grid: FilterHexCell[][] = ROW_LENGTHS.map((len, rowIdx) =>
     Array.from({ length: len }, (_, colIdx) => ({
@@ -288,16 +266,12 @@ const honeycombRows = computed<FilterHexCell[][]>(() => {
 
 function isCellSelected(cell: FilterHexCell): boolean {
   if (cell.kind === 'tag') return props.selectedTags.includes(cell.value)
-  if (cell.kind === 'category') return props.activeCategory === cell.value
   return false
 }
 
 function handleCellClick(cell: FilterHexCell) {
   if (cell.kind === 'tag') {
     emit('toggle-tag', cell.value)
-  }
-  else if (cell.kind === 'category') {
-    emit('toggle-category', cell.value)
   }
 }
 

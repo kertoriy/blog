@@ -1,11 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { parse } from 'yaml'
 import { parseFrontmatter } from './app/utils/markdown'
 import { coverPreviewImports } from './dev/coverPreviews'
-import { monthlyNotesSchema } from './dev/sourceSchema'
-import { noteMonthPattern } from './shared/pageSource'
+import { notesSchema } from './dev/sourceSchema'
 import { configLocales } from './shared/contentLocale'
 import type { NoteItem } from './shared/notes'
 
@@ -13,8 +12,7 @@ const localEditorHandlers = process.env.NODE_ENV !== 'production' ? [
   { route: '/api/local/page-source', handler: (await import('./dev/pageSource')).default },
   { route: '/api/local/articles/read', handler: (await import('./dev/readArticle')).default },
   { route: '/api/local/articles', handler: (await import('./dev/createArticle')).default },
-  { route: '/api/local/cover', handler: (await import('./dev/articleCover')).default },
-  { route: '/api/local/writing', handler: (await import('./dev/articleSuggestion')).default }
+  { route: '/api/local/cover', handler: (await import('./dev/articleCover')).default }
 ] : []
 
 function getMarkdownArticleRoutes(): string[] {
@@ -60,8 +58,7 @@ export default defineNuxtConfig({
   // 密钥只放在服务端 runtimeConfig，不能放入 public 或 appConfig。
   runtimeConfig: {
     cos: { secretId: '', secretKey: '', bucket: '', region: '', publicBaseUrl: '' },
-    openai: { apiKey: '', baseUrl: 'https://api.openai.com/v1', model: '' },
-    modelService: { apiKey: '', baseUrl: '', model: '' }
+    openai: { apiKey: '', baseUrl: 'https://api.openai.com/v1' }
   },
   // 文章和可编辑的 YAML 由 Vite 监听，保存时保持本地写入服务在线。
   watch: ['content/config/site/zh-CN.yaml'],
@@ -80,10 +77,8 @@ export default defineNuxtConfig({
       if (!isClient) return
       const articleDir = join(process.cwd(), 'app', 'content', 'articles')
       const index = join(process.cwd(), 'app', 'utils', 'articleFiles.ts').replaceAll('\\', '/')
-      const notesDir = join(process.cwd(), 'app', 'content', 'notes')
+      const notesFile = join(process.cwd(), 'app', 'content', 'notes', 'notes.yaml')
       const configDir = join(process.cwd(), 'app', 'content', 'config')
-      const content = join(process.cwd(), 'app', 'utils', 'content.ts').replaceAll('\\', '/')
-      const feed = join(process.cwd(), 'app', 'components', 'NotesFeed.vue').replaceAll('\\', '/')
       // 新增或移走文件会改变 glob 的成员。Nuxt 的 SSR 模块缓存还需要收到索引变化，
       // 否则刷新后可能继续出现已删除的卡片，或找不到刚恢复的文章。
       server.watcher.on('all', (event, file) => {
@@ -98,18 +93,15 @@ export default defineNuxtConfig({
         const path = resolve(file).replaceAll('\\', '/')
         const directory = dirname(resolve(file))
         if (dirname(directory) === configDir) server.watcher.emit('all', 'change', path + '?raw')
-        if (directory === notesDir) {
+        if (resolve(file) === notesFile) {
           server.watcher.emit('all', 'change', path + '?note-index')
           server.watcher.emit('all', 'change', path + '?note-body')
-          // 月份增删同时改变索引和按需加载正文的两个 glob，二者必须一起更新。
-          if (membershipChanged) {
-            server.watcher.emit('all', 'change', content)
-            server.watcher.emit('all', 'change', feed)
-          }
         }
       })
     },
     'pages:extend'(pages) {
+      // 保留归档的独立地址和本地化路由名，两种视图加载同一个文库组件，避免切换时重建筛选栏。
+      pages.push({ name: 'archive', path: '/archive', file: resolve(process.cwd(), 'app/pages/library/index.vue') })
       if (process.env.NODE_ENV !== 'production') return
       for (let index = pages.length - 1; index >= 0; index--) {
         if (['library-new', 'library-edit-slug'].includes(String(pages[index]?.name))) pages.splice(index, 1)
@@ -170,31 +162,18 @@ export default defineNuxtConfig({
       {
         name: 'note-yaml',
         enforce: 'pre',
-        hotUpdate: {
-          // 等 Vite 收集完两个 glob 再失效缓存。创建空月份不会改变阅读内容，若立即推送热更新，
-          // 共享索引会重新挂载刚刚获得焦点的编辑器。写入正文后仍按正常流程刷新。
-          order: 'post',
-          async handler({ type, file, read, modules, timestamp }) {
-            if (type !== 'create' || !file.endsWith('.yaml') || dirname(resolve(file)) !== join(process.cwd(), 'app/content/notes')) return
-            if ((await read()).trim() !== '[]') return
-            const seen = new Set<typeof modules[number]>()
-            for (const mod of modules) this.environment.moduleGraph.invalidateModule(mod, seen, timestamp, true)
-            return []
-          }
-        },
         load(id) {
           const [file, query] = id.split('?')
-          if (!file?.endsWith('.yaml') || (query !== 'note-index' && query !== 'note-body')) return
+          if (!file?.endsWith('/notes/notes.yaml') || (query !== 'note-index' && query !== 'note-body')) return
           this.addWatchFile(file)
           try {
-            const month = basename(file, '.yaml')
-            if (!noteMonthPattern.test(month)) throw new Error('请使用 YYYY-MM.yaml 作为月份文件名')
-            const entries = monthlyNotesSchema(month).parse(parse(readFileSync(file, 'utf8')))
-            // 月份用于定位正文模块，原始下标用于在筛选、排序后取回对应记录。
+            const entries = notesSchema().parse(parse(readFileSync(file, 'utf8')))
+            // 正文保留文件顺序。按记录时间倒序排列索引，同一分钟的记录沿用原始顺序。
+            if (query === 'note-body') return 'export default ' + JSON.stringify(entries.map(entry => entry.body))
             const index = entries.map(({ date, tag, body }, offset): NoteItem => ({
               date, tag, offset, wordCount: body.replace(/\s+/g, '').length
-            }))
-            return 'export default ' + JSON.stringify(query === 'note-index' ? index : entries.map(entry => entry.body))
+            })).sort((a, b) => b.date.localeCompare(a.date) || a.offset - b.offset)
+            return 'export default ' + JSON.stringify(index)
           }
           catch (error) {
             this.error(`[碎碎念] ${file}：${error instanceof Error ? error.message : String(error)}`)
@@ -205,7 +184,7 @@ export default defineNuxtConfig({
     optimizeDeps: {
       // YAML 预览校验、正文插图扩展与编辑器一起预构建，避免首次编辑时重新优化依赖并刷新页面。
       include: [
-        'lucide-vue-next', 'chart.js', 'yaml', 'zod', '@tiptap/vue-3', '@tiptap/starter-kit', '@tiptap/markdown', '@tiptap/extension-image',
+        'lucide-vue-next', 'chart.js', 'yaml', 'zod', '@tiptap/vue-3', '@tiptap/starter-kit', '@tiptap/extensions', '@tiptap/markdown', '@tiptap/extension-image',
         '@codemirror/commands', '@codemirror/lang-yaml', '@codemirror/language', '@codemirror/lint',
         '@codemirror/state', '@codemirror/view', '@lezer/highlight', 'prettier/standalone', 'prettier/plugins/yaml'
       ]

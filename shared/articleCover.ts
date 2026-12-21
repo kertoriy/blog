@@ -1,8 +1,11 @@
 // 手选图片和 AI 候选图共用上传限制。文章中只存最终地址，不存图片数据。
 export const coverMaxBytes = 20 * 1024 * 1024
+// 参考图只在一次生成请求中使用，限制大小以控制本地服务和模型接口的内存占用。
+export const referenceMaxBytes = 8 * 1024 * 1024
 export const coverSizes = ['1536x1024', '1536x864', '1024x1024', '1024x1536'] as const
 export const coverFolderPattern = /^[a-zA-Z0-9_-]{0,48}$/
-export { modelIdPattern as coverModelPattern } from './articleAssistant'
+// 空模型名使用服务端默认值，其他名称只允许安全的模型 ID 字符。
+export const coverModelPattern = /^[a-zA-Z0-9._:/-]{0,128}$/
 export interface CoverDomains {
   custom: string
   bucket: string

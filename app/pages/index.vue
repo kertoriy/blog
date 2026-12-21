@@ -50,11 +50,10 @@
 
     <div class="flex min-h-(--home-screen-h) flex-col">
       <!-- 统计卡片只展示数据，避免查看或选取数字时误触跳转。 -->
-      <section id="site-stats" class="blog-stats-section flex w-full snap-start flex-col gap-5 px-5 py-4 pb-8 max-[52rem]:scroll-mt-13" aria-labelledby="blog-stats-title">
-        <header class="blog-section-bar sticky top-0 max-[52rem]:top-13 z-20 -mx-2 flex justify-center bg-canvas/90 px-2 py-2.5 backdrop-blur-md">
-          <h2 id="blog-stats-title" class="blog-pill-label m-0 inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-secondary rounded-full">
-            <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-            {{ t('home.stats') }}
+      <section id="site-stats" class="blog-stats-section flex w-full snap-start flex-col px-5 py-4 pb-8 max-[52rem]:scroll-mt-13" aria-labelledby="blog-stats-title">
+        <header class="blog-section-bar sticky top-0 max-[52rem]:top-13 z-20 -mx-2 flex bg-canvas/90 px-2 py-1.5 backdrop-blur-md">
+          <h2 id="blog-stats-title" class="ui-tag">
+            <ChartColumn :size="15" aria-hidden="true" />{{ t('home.stats') }}
           </h2>
         </header>
 
@@ -150,6 +149,7 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarClock,
+  ChartColumn,
   Code2,
   Eye,
   TrendingUp,

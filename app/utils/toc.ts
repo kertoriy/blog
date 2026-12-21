@@ -3,6 +3,7 @@ import type { TocHeading } from './markdown'
 export interface TocEntry {
   id: string
   text: string
+  level?: TocHeading['level']
   children?: TocEntry[]
 }
 
@@ -15,7 +16,7 @@ export function groupTocHeadings(headings: readonly TocHeading[]): TocEntry[] {
     while (parents.length && parents[parents.length - 1]!.level >= level) parents.pop()
     const siblings = parents.at(-1)?.children ?? roots
     const children: TocEntry[] = []
-    siblings.push({ id, text, children })
+    siblings.push({ id, text, level, children })
     parents.push({ level, children })
   }
   return roots

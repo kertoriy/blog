@@ -2,29 +2,16 @@
   <div class="sites-page flex w-full flex-col py-1">
     <h1 class="sr-only">{{ t('nav.sites') }}</h1>
     <ReadingRail :label="t('nav.sites')">
-      <PageToolbar source-page="sites" :filter-key="activeCategory">
-        <div class="sites-tabs page-filter-tabs pointer-events-auto ml-auto inline-flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-border/75 p-0.75 backdrop-blur-md" role="tablist" :aria-label="t('sites.filter')">
-          <button
-            v-for="tab in categoryTabs"
-            :key="tab"
-            type="button"
-            role="tab"
-            class="sites-tab inline-flex h-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent px-3.5 text-[12.5px] whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 @max-md/blog-content:px-2 @max-sm/blog-content:px-1.5 @max-xs/blog-content:px-1 @max-xs/blog-content:text-[11.5px]"
-            :class="activeCategory === tab ? 'is-active bg-canvas font-semibold text-accent-ink' : 'bg-transparent font-medium text-ink-secondary hover:text-ink'"
-            :aria-selected="activeCategory === tab"
-            @click="activeCategory = tab"
-          >
-            {{ tab === '全部' ? t('common.all') : tab }}
-          </button>
-        </div>
-        <template #reading>
-          <ReadingStats
-            :title="t('readingStats.sites')" :label="t('readingStats.bookmarks')"
-            :total="activeCategory !== '全部' ? siteLinks.length : undefined"
-            :distribution="t('readingStats.byCategory')" :groups="categoryCounts"
-          />
-        </template>
-      </PageToolbar>
+      <template #actions="{ wide }">
+        <PageToolbar source-page="sites" :wide="wide" :filter-key="activeCategory">
+          <PageFilterSelect v-model="activeCategory" :label="t('sites.filter')" :options="categoryOptions" />
+        </PageToolbar>
+      </template>
+      <ReadingStats
+        :title="t('readingStats.sites')" :label="t('readingStats.bookmarks')"
+        :summary="t('count.sites', siteLinks.length)" :total="activeCategory !== '全部' ? siteLinks.length : undefined"
+        :distribution="t('readingStats.byCategory')" :groups="categoryCounts"
+      />
     </ReadingRail>
 
     <!-- 分组站点卡片列表：仅呈现 Logo + 网站名称 + 描述 -->
@@ -69,7 +56,7 @@
 
             <div class="site-content flex min-w-0 flex-1 flex-col gap-1">
               <h3 class="site-name m-0 min-w-0 truncate text-sm font-semibold leading-[1.3] tracking-[-0.01em] transition-colors duration-150">{{ item.title }}</h3>
-              <p class="site-desc m-0 line-clamp-2 min-h-[2.6em] text-[12.5px] leading-[1.58] text-ink-secondary">{{ item.desc }}</p>
+              <p v-if="item.desc" class="site-desc m-0 line-clamp-2 min-h-[2.6em] text-[12.5px] leading-[1.58] text-ink-secondary">{{ item.desc }}</p>
             </div>
           </a>
         </div>
@@ -95,33 +82,32 @@ const baseURL = useRuntimeConfig().app.baseURL
 const activeCategory = ref('全部')
 const failedLogos = ref<Record<string, boolean>>({})
 
-const categoryTabs = computed(() => {
-  const categories = Array.from(new Set(siteLinks.value.map(item => item.category)))
-  return ['全部', ...categories]
+// 先按配置顺序分组，菜单展示全部分类，卡片和图表只展示筛选命中的组。
+const categories = computed(() => {
+  const map = new Map<string, SiteLinkItem[]>()
+  for (const item of siteLinks.value) {
+    const category = item.category || t('sites.uncategorized')
+    const list = map.get(category) ?? []
+    list.push(item)
+    map.set(category, list)
+  }
+  return Array.from(map, ([category, items], index) => ({ category, items, color: readingGroupColor(index) }))
 })
+
+const categoryOptions = computed(() => [
+  { value: '全部', name: t('common.all') },
+  ...categories.value.map(({ category }) => ({ value: category, name: category }))
+])
 
 // 站点切换语言或配置更新后，原分类可能已不存在，回到全部网站。
-watch(categoryTabs, tabs => {
-  if (!tabs.includes(activeCategory.value)) activeCategory.value = '全部'
+watch(categoryOptions, options => {
+  if (!options.some(option => option.value === activeCategory.value)) activeCategory.value = '全部'
 })
 
-const filteredLinks = computed(() => {
-  return siteLinks.value.filter(item => activeCategory.value === '全部' || item.category === activeCategory.value)
-})
-
-const groupedLinks = computed(() => {
-  const map = new Map<string, SiteLinkItem[]>()
-  for (const item of filteredLinks.value) {
-    const list = map.get(item.category) ?? []
-    list.push(item)
-    map.set(item.category, list)
-  }
-  return Array.from(map.entries()).map(([category, items]) => ({ category, items }))
-})
-
-// 复用页面已经分好的组，切换分类或语言后数量与实际卡片保持一致。
-const categoryCounts = computed(() => groupedLinks.value.map(({ category, items }) => ({
-  name: category, count: items.length
+const groupedLinks = computed(() => categories.value.filter(group =>
+  activeCategory.value === '全部' || group.category === activeCategory.value))
+const categoryCounts = computed(() => groupedLinks.value.map(({ category, items, color }) => ({
+  name: category, count: items.length, color
 })))
 
 function resolveLogo(logo: string) {
@@ -135,23 +121,6 @@ function handleLogoError(url: string) {
 </script>
 
 <style>
-.sites-tab.is-active {
-  box-shadow: var(--ui-shadow-control);
-}
-
-/* 右栏中的长分类允许换行，窄屏和源码模式沿用原来的横向滚动。 */
-.page-reading-rail .sites-tabs {
-  flex-wrap: wrap;
-  border-radius: var(--ui-radius-card);
-}
-.page-reading-rail .sites-tab {
-  max-width: 100%;
-  height: auto;
-  min-height: 1.875rem;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* 分组区块：分组标签居中并配两侧柔和淡出细线 */
 
 .sites-group-head::before,

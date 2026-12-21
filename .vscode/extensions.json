@@ -1,6 +1,7 @@
 {
     "recommendations": [
       "bradlc.vscode-tailwindcss",
-      "csstools.postcss"
+      "csstools.postcss",
+      "lokalise.i18n-ally"
     ]
   }

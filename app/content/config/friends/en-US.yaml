@@ -1,1 +1,3 @@
-items: []
+# Click + to add a link. It appears on the page once you fill in name and url.
+# Optional fields: desc, avatar, group and tag.
+items:

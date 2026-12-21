@@ -1,5 +1,5 @@
 <template>
-  <div ref="host" class="local-yaml min-h-0 min-w-0 flex-1" :class="{ 'opacity-70': readonly, 'uses-rail': useRail }" />
+  <div ref="host" class="local-yaml min-h-0 min-w-0 flex-1" :class="{ 'opacity-70': readonly }" />
 </template>
 
 <script setup lang="ts">
@@ -11,9 +11,10 @@ import { Compartment, EditorState, Prec, type Range, type Text } from '@codemirr
 import { Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { parseDocument, Schema } from 'yaml'
+import { linkInsertion } from '~/utils/linkYaml'
 import { sheetScrollKey } from '~/utils/sheetScroll'
 
-const props = defineProps<{ filename: string, initialSource: string, startAtEnd: boolean, readonly: boolean, useRail: boolean }>()
+const props = defineProps<{ filename: string, initialSource: string, readonly: boolean }>()
 const emit = defineEmits<{
   change: [source: string]
 }>()
@@ -99,7 +100,7 @@ function permissions() {
   return [EditorState.readOnly.of(props.readonly), EditorView.editable.of(!props.readonly)]
 }
 function display() {
-  // 右栏宽度有限，长链接和多段正文只做视觉折行，不改变 YAML 缩进或原文。
+  // 手机上隐藏行号，给长链接和正文留出更多输入空间。
   return narrow.matches ? [] : [lineNumbers(), highlightActiveLineGutter()]
 }
 function syncLayout() {
@@ -107,9 +108,9 @@ function syncLayout() {
 }
 watch(() => props.readonly, () => editor?.dispatch({ effects: access.reconfigure(permissions()) }))
 
-// 并排时外置轨道跟随左侧页面，只有独占内容区时才让编辑器接管。
+// 编辑期间主内容的滚动进度由 CodeMirror 接管，切换文件或回到阅读时归还。
 function bindScroll() {
-  if (props.useRail && editor && !releaseScroll) releaseScroll = attachScroll?.(editor.scrollDOM, editor.contentDOM)
+  if (editor && !releaseScroll) releaseScroll = attachScroll?.(editor.scrollDOM, editor.contentDOM)
 }
 function unbindScroll() {
   releaseScroll?.()
@@ -117,16 +118,13 @@ function unbindScroll() {
 }
 onActivated(bindScroll)
 onDeactivated(unbindScroll)
-watch(() => props.useRail, enabled => enabled ? bindScroll() : unbindScroll(), { flush: 'post' })
 
 onMounted(() => {
   narrow = window.matchMedia('(max-width: 40rem)')
-  const anchor = props.startAtEnd ? props.initialSource.length : 0
   // 只有打开或重新读取文件才创建新文档。切换主题、宽度和只读状态时保留选区与历史。
   editor = new EditorView({
     parent: host.value!,
     doc: props.initialSource,
-    selection: { anchor },
     extensions: [
       // 将常量标记放在通用值样式的内层，保证布尔值等使用自己的颜色。
       yaml(), syntaxHighlighting(colors), Prec.highest(literals), history(), highlightActiveLine(),
@@ -144,7 +142,7 @@ onMounted(() => {
     ]
   })
   bindScroll()
-  // 编辑器异步加载期间用户可能已经展开月份下拉框，不能抢走选择器的键盘焦点。
+  // 异步加载期间可能已开始切换文件，锁定时不抢焦点。
   if (!props.readonly) editor.focus()
   narrow.addEventListener('change', syncLayout)
 })
@@ -185,7 +183,39 @@ async function format() {
   view.focus()
 }
 
-defineExpose({ format, focus: () => editor?.focus() })
+// 目录使用草稿中的字符偏移量，切换文件时忽略超出新文档的旧位置。
+function focusAt(anchor: number) {
+  if (!editor || !Number.isInteger(anchor) || anchor < 0 || anchor > editor.state.doc.length) return
+  editor.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 16 }) })
+  editor.focus()
+}
+
+function prependEntry(entry: string) {
+  const view = editor
+  if (!view || props.readonly || view.composing) return
+  // 只替换空列表占位符。已有正文和注释原样保留，整条模板可一次撤销。
+  const doc = view.state.doc
+  const empty = ['', '[]'].includes(doc.toString().trim())
+  view.dispatch({
+    changes: { from: 0, to: empty ? doc.length : 0, insert: entry + (empty ? '\n' : '\n\n') },
+    selection: { anchor: entry.length },
+    annotations: isolateHistory.of('full'), scrollIntoView: true
+  })
+  view.focus()
+}
+
+function addLink(page: 'sites' | 'friends') {
+  const view = editor
+  if (!view || props.readonly || view.composing) return
+  const edit = linkInsertion(view.state.doc.toString(), page)
+  if (!edit) return false
+  // 插入与光标移动一起提交，让用户可直接填名称，且一次撤销即可恢复原文。
+  view.dispatch({ ...edit, annotations: isolateHistory.of('full'), scrollIntoView: true })
+  view.focus()
+  return true
+}
+
+defineExpose({ format, focusAt, prependEntry, addLink, focus: () => editor?.focus() })
 </script>
 
 <style>
@@ -197,9 +227,9 @@ defineExpose({ format, focus: () => editor?.focus() })
   font: inherit;
   overscroll-behavior: contain;
 }
-/* 分栏和手机均保留编辑器自身的滚动条。 */
+/* 桌面使用站点右侧的统一轨道，手机继续显示原生滚动条。 */
 @media (width >= 52rem) {
-  .local-yaml.uses-rail .cm-scroller {
+  .local-yaml .cm-scroller {
     scrollbar-width: none;
   }
 }

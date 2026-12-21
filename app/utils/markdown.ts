@@ -11,7 +11,6 @@ export interface ParsedFrontmatter {
   title: string
   slug: string
   date: string
-  category: string
   tags: string[]
   readTime: string
   summary: string
@@ -93,6 +92,16 @@ function parseSources(value: unknown): ParsedFrontmatter['sources'] {
   return Array.from(sources, ([url, title]) => ({ title, url }))
 }
 
+// 旧分类可用「空格 - 空格」表示多级名称。只拆旧字段，保留标签内的连字符和逗号。
+// 分类在前，原标签在后，同名只显示一次。没有标签时不自动补入「随笔」。
+export function normalizeArticleTags(tags: unknown, legacyCategory?: unknown): string[] {
+  const names = typeof legacyCategory === 'string' ? legacyCategory.split(/\s+-\s+/) : []
+  if (Array.isArray(tags)) {
+    for (const tag of tags) if (typeof tag === 'string') names.push(tag)
+  }
+  return [...new Set(names.map(name => name.trim()).filter(Boolean))]
+}
+
 export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: string } {
   const normalized = raw.replace(/\r\n/g, '\n').trimStart()
   const match = normalized.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
@@ -141,8 +150,7 @@ export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: 
     title: typeof data.title === 'string' ? data.title : '未命名文章',
     slug: typeof data.slug === 'string' ? data.slug : 'untitled',
     date: typeof data.date === 'string' ? data.date : '',
-    category: typeof data.category === 'string' ? data.category : '随笔',
-    tags: Array.isArray(data.tags) ? data.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+    tags: normalizeArticleTags(data.tags, data.category),
     // 未手动指定时留空，让阅读页与本地草稿按各自的正文字数估算阅读时长。
     readTime: typeof data.readTime === 'string' ? data.readTime : '',
     summary: typeof data.summary === 'string' ? data.summary : '',
@@ -177,7 +185,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       continue
     }
 
-    // 原文预览中围栏可能还没写完。段落中断与代码块识别必须一致，否则游标会卡在同一行。
+    // Markdown 中的围栏可能还没写完。段落中断与代码块识别必须一致，否则游标会卡在同一行。
     const fence = line.match(codeFence)
     if (fence) {
       const lang = fence[1] || 'text'

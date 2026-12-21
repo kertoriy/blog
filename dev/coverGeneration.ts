@@ -7,16 +7,22 @@ import { coverFormat } from './coverStorage'
 export const generationRequest = z.object({
   prompt: z.string().trim().min(1).max(4000),
   size: z.enum(coverSizes),
-  model: z.string().trim().regex(coverModelPattern)
+  model: z.string().trim().min(1).regex(coverModelPattern)
 })
 
+// 默认模型只由服务端配置决定；没有设置时使用项目默认值，非法配置不得发送给服务商。
+export function imageDefaultModel() {
+  const model = process.env.NUXT_IMAGE_SERVICE_MODEL?.trim() || 'gpt-image-2.5-flare'
+  return coverModelPattern.test(model) ? model : ''
+}
+
 export function imageConfig() {
-  // 图片服务可独立配置。只要指定了独立地址或密钥，就不再混用文字服务的凭据。
+  // 图片服务可独立配置。只要指定了独立地址或密钥，就不再混用 OpenAI 的凭据。
   const custom = Boolean(process.env.NUXT_IMAGE_SERVICE_BASE_URL || process.env.NUXT_IMAGE_SERVICE_API_KEY)
   const base = custom ? process.env.NUXT_IMAGE_SERVICE_BASE_URL : process.env.NUXT_OPENAI_BASE_URL || 'https://api.openai.com/v1'
   const key = custom ? process.env.NUXT_IMAGE_SERVICE_API_KEY : process.env.NUXT_OPENAI_API_KEY
-  const model = process.env.NUXT_IMAGE_SERVICE_MODEL || 'gpt-image-2.5-flare'
-  if (!base || !key || !coverModelPattern.test(model) || !URL.canParse(base)) return
+  const model = imageDefaultModel()
+  if (!base || !key || !model || !URL.canParse(base)) return
   const url = new URL(base)
   if (url.username || url.password || url.search || url.hash) return
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return
@@ -25,16 +31,34 @@ export function imageConfig() {
 
 const maxEncoded = 4 * Math.ceil(coverMaxBytes / 3)
 const imageResponse = z.object({ data: z.array(z.object({ b64_json: z.string().min(1).max(maxEncoded) })).length(1) })
-const state = generationRequest.extend({ image: z.instanceof(Buffer).optional() })
+const state = generationRequest.extend({ reference: z.instanceof(Buffer).optional(), image: z.instanceof(Buffer).optional() })
 
 // 仅发送作者确认过的描述。生成和上传分开，未采用的候选图不会占用 COS 空间。
 const graph = new StateGraph(state)
-  .addNode('generate', async ({ prompt, size, model }, { signal }) => {
+  .addNode('generate', async ({ prompt, size, model, reference }, { signal }) => {
     const config = imageConfig()!
-    const response = await fetch(config.base + '/images/generations', {
+    let body: string | FormData
+    let endpoint: string
+    const headers: Record<string, string> = { Authorization: `Bearer ${config.key}` }
+    if (reference) {
+      // 参考图使用 Images 编辑接口；文件类型已在本地接口按内容签名校验。
+      const format = coverFormat(reference)!
+      const form = new FormData()
+      form.set('model', model)
+      form.set('prompt', prompt)
+      form.set('size', size)
+      form.set('n', '1')
+      form.set('image', new Blob([new Uint8Array(reference)], { type: 'image/' + format }), 'reference.' + (format === 'jpeg' ? 'jpg' : format))
+      body = form
+      endpoint = '/images/edits'
+    } else {
+      headers['Content-Type'] = 'application/json'
+      body = JSON.stringify({ model, prompt, size, n: 1 })
+      endpoint = '/images/generations'
+    }
+    const response = await fetch(config.base + endpoint, {
       method: 'POST', signal, redirect: 'error',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.key}` },
-      body: JSON.stringify({ model: model || config.model, prompt, size, n: 1 })
+      headers, body
     })
     if (!response.ok || !response.body) {
       await response.body?.cancel()
@@ -54,11 +78,11 @@ const graph = new StateGraph(state)
   .addEdge(START, 'generate').addEdge('generate', END)
   .compile()
 
-export async function generateCover(input: z.infer<typeof generationRequest>, signal: AbortSignal) {
+export async function generateCover(input: z.infer<typeof generationRequest>, signal: AbortSignal, reference?: Buffer) {
   if (!imageConfig()) throw createError({ statusCode: 503, message: '请检查本地生图服务配置' })
   const timeout = AbortSignal.timeout(180000)
   try {
-    const { image } = await graph.invoke(input, { signal: AbortSignal.any([signal, timeout]) })
+    const { image } = await graph.invoke({ ...input, reference }, { signal: AbortSignal.any([signal, timeout]) })
     const format = image && coverFormat(image)
     if (!format) throw new Error()
     return { image, format }

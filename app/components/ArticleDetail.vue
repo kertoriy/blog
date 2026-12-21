@@ -15,9 +15,8 @@
                 class="min-w-0"
                 :class="{ 'flex flex-1 items-center justify-between gap-2 @max-sm/blog-content:gap-1': !editorInRail }"
               >
-                <div v-if="!editorInRail" class="flex items-center gap-2 @max-sm/article-overlay:gap-1"><slot name="actions" :in-panel="false" :open-info="openInfo" /></div>
-                <div class="min-w-0"><slot name="tools" :in-rail="editorInRail" /></div>
-                <!-- 右栏只放正文工具。宽屏在「文章信息」查看保存状态和取消更改，窄屏沿用悬浮栏。 -->
+                <div v-if="!editorInRail" class="flex items-center gap-2 @max-sm/article-overlay:gap-1"><slot name="actions" :open-info="openInfo" /></div>
+                <div class="min-w-0"><slot name="tools" :wrapped="editorInRail && wrapTools" :in-rail="editorInRail" /></div>
                 <div v-if="!editorInRail" class="flex items-center gap-2 @max-sm/article-overlay:gap-1">
                   <slot name="status" />
                 </div>
@@ -34,6 +33,8 @@
               <ListTree :size="13.5" aria-hidden="true" />
               <span :class="{ '@max-xl/blog-content:sr-only': editing }">{{ t('common.toc') }}</span>
             </button>
+            <!-- 窄屏将目录放在保存之前，复用右栏的保存动作和禁用状态。 -->
+            <slot v-if="editing && !editorInRail" name="editActions" :floating="true" />
           </div>
 
           <!-- 预渲染出可直接引用的章节链接，展开时只改变面板可见性。 -->
@@ -43,8 +44,7 @@
             class="article-toc-popover pointer-events-auto absolute top-full right-5 z-30 flex max-h-[min(26rem,calc(100dvh_-_9rem))] w-70 max-w-[calc(100%_-_2.5rem)] flex-col rounded-card border border-border bg-canvas/95 p-4 text-left text-ink shadow-lg backdrop-blur-md max-[52rem]:right-3"
             :aria-label="t('article.toc')"
           >
-            <div class="article-toc-title mb-2.5 flex shrink-0 items-center justify-between text-xs font-semibold text-ink-muted">
-              <span>{{ t('article.toc') }}</span>
+            <div class="mb-1 flex shrink-0 justify-end">
               <button
                 type="button"
                 class="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-ink-muted hover:bg-surface hover:text-ink"
@@ -54,8 +54,8 @@
                 <X :size="13" aria-hidden="true" />
               </button>
             </div>
-            <div :lang="article.lang" class="min-h-0 overflow-y-auto overscroll-contain">
-              <TocList :items="tocEntries" :active-id="activeHeadingId" :links="!editing" highlight="text" @select="selectHeading" />
+            <div ref="popoverTocList" :lang="article.lang" class="min-h-0 overflow-y-auto overscroll-contain">
+              <TocList class="toc-connected article-toc-list" :items="tocEntries" :active-id="activeHeadingId" :links="!editing" highlight="text" show-heading-level @select="selectHeading" />
             </div>
           </nav>
         </PageToolbar>
@@ -74,13 +74,10 @@
               {{ article.title }}
             </h1>
 
-            <div class="article-hero-cats mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-white/75">
-              <NuxtLinkLocale :to="{ path: '/library', query: { q: article.category } }" class="article-hero-cat-link transition-colors duration-150 hover:text-white">
-                {{ article.category }}
-              </NuxtLinkLocale>
-              <template v-for="(tag, index) in article.tags" :key="index">
-                <span class="article-hero-cat-dot text-white/35" aria-hidden="true">·</span>
-                <NuxtLinkLocale :to="{ path: '/library', query: { q: tag } }" class="article-hero-cat-link transition-colors duration-150 hover:text-white">
+            <div v-if="article.tags.length" class="article-hero-cats mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-white/75">
+              <template v-for="(tag, index) in article.tags" :key="tag">
+                <span v-if="index" class="article-hero-cat-dot text-white/35" aria-hidden="true">·</span>
+                <NuxtLinkLocale :to="{ path: '/library', query: { tag } }" class="article-hero-cat-link wrap-anywhere transition-colors duration-150 hover:text-white">
                   {{ tag }}
                 </NuxtLinkLocale>
               </template>
@@ -136,45 +133,54 @@
               :article="article" :prev-article="prevArticle" :next-article="nextArticle" :editing="editing"
               :class="{ 'mt-12 pt-2': !footerInRail }"
             >
-              <ArticleReadActions v-if="!editing" :slug="article.slug" />
-              <ArticleReadActions v-else-if="editorInRail" :slug="article.slug">
-                <slot name="actions" :in-panel="true" :open-info="openInfo" />
-              </ArticleReadActions>
+              <!-- 没有独立右栏时才在文末提供操作，避免宽屏出现两处返回。 -->
+              <ArticleReadActions v-if="!editing && !railVisible" :back-path="backPath" :slug="article.slug" :show-edit="canEdit" />
             </ArticleFooter>
           </Teleport>
         </div>
       </div>
     </div>
 
-    <aside v-if="editing || tocEntries.length" ref="tocRail" class="article-toc-rail hidden w-3/10 max-w-md min-h-0 shrink-0 flex-col gap-4 rounded-panel border border-border bg-canvas px-4 py-4">
-      <div v-if="editing" class="@container/tabs grid shrink-0 grid-cols-3 gap-0.5 rounded-full border border-border bg-surface p-1">
-        <button v-for="tab in railTabs" :key="tab.key" type="button"
-          class="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-full px-1 text-xs font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink aria-pressed:bg-canvas aria-pressed:text-accent-ink aria-pressed:shadow-sm @sm/tabs:text-sm"
-          :aria-pressed="railTab === tab.key" @click="railTab = tab.key">
-          <component :is="tab.icon" :size="14" class="hidden @xs/tabs:block" aria-hidden="true" />
-          {{ t(tab.label) }}
-        </button>
-      </div>
-      <div v-if="editing" v-show="railTab === 'info'" ref="infoRail" class="flex min-h-0 flex-1 flex-col" />
-      <div v-if="$slots.assistant" v-show="railTab === 'assistant'" ref="assistantRail" class="flex min-h-0 flex-1 flex-col" />
-      <!-- 读写两态共用目录顶边和文末操作行。矮窗口只滚动上方区域，编辑工具不会推走底部按钮。 -->
-      <div v-show="!$slots.assistant || railTab === 'tools'" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain" :class="{ 'article-rail-tools': editing }">
-        <nav v-if="tocEntries.length" class="flex flex-col rounded-2xl border border-border bg-(--ui-bar-bg) px-2 py-4" :class="editing ? 'min-h-28' : 'min-h-0'" :aria-label="t('article.toc')">
-          <div class="mb-3 flex shrink-0 items-center gap-2 px-2 text-sm font-semibold text-ink">
-            <ListTree :size="16" class="text-accent-ink" aria-hidden="true" />
-            {{ t('article.toc') }}
+    <aside v-if="canEdit || editing || tocEntries.length" ref="tocRail" class="article-toc-rail relative hidden min-h-0 shrink-0 flex-col gap-2"
+      :style="{ width: railWidthCss(railWidth) ?? 'clamp(15rem, 30%, 28rem)' }">
+      <RailResizeHandle v-if="railVisible" v-model="railWidth" />
+      <!-- 返回始终是操作栏的第一个控件，视觉位置与键盘顺序在读写切换后保持一致。 -->
+      <section v-if="railVisible" class="article-edit-card @container/edit-card flex shrink-0 items-center justify-between gap-1 rounded-panel border border-border bg-canvas px-2.5 py-2"
+        :aria-label="editing ? t('editor.bodyEditor') : t('library.actions', { title: article.title })">
+        <template v-if="editing">
+          <slot name="editBack" />
+          <div class="flex shrink-0 gap-0.5 rounded-full border border-border bg-surface p-0.5">
+            <button v-for="tab in railTabs" :key="tab.key" type="button"
+              class="grid size-8 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors hover:text-ink aria-pressed:bg-canvas aria-pressed:text-accent-ink aria-pressed:shadow-sm @xs/edit-card:size-9"
+              :aria-label="t(tab.label)" :title="t(tab.label)"
+              :aria-pressed="railTab === tab.key" @click="railTab = tab.key">
+              <component :is="tab.icon" :size="17" aria-hidden="true" />
+            </button>
           </div>
-          <div :lang="article.lang" class="min-h-0 overflow-y-auto overscroll-contain">
-            <TocList :items="tocEntries" :active-id="activeHeadingId" :links="!editing" highlight="text" @select="selectHeading" />
-          </div>
-        </nav>
-        <section v-if="editing" ref="railEditor" :aria-label="t('editor.bodyEditor')" class="shrink-0 rounded-2xl border border-border bg-(--ui-bar-bg) p-3" />
+          <slot name="editActions" :floating="false" />
+        </template>
+        <ArticleReadActions v-else :back-path="backPath" :slug="article.slug" :show-edit="canEdit" compact />
+      </section>
+
+      <!-- 正文格式独立成卡，切换下方信息、配图或目录时保留编辑器选区和工具状态。 -->
+      <div v-if="editing" ref="railEditor" class="article-format-card shrink-0 rounded-panel border border-border bg-canvas p-2.5" />
+
+      <div class="article-rail-content flex min-h-0 flex-1 flex-col rounded-panel border border-border bg-canvas p-4">
+        <div v-if="editing" v-show="railTab === 'info'" ref="infoRail" class="flex min-h-0 flex-1 flex-col" />
+        <div v-if="$slots.assistant" v-show="railTab === 'assistant'" ref="assistantRail" class="flex min-h-0 flex-1 flex-col" />
+        <div v-show="!editing || railTab === 'toc'" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+          <nav v-if="tocEntries.length" class="flex min-h-28 flex-col rounded-2xl border border-border bg-(--ui-bar-bg) px-2 py-4" :aria-label="t('article.toc')">
+            <div ref="railTocList" :lang="article.lang" class="min-h-0 overflow-y-auto overscroll-contain">
+              <TocList class="toc-connected article-toc-list" :items="tocEntries" :active-id="activeHeadingId" :links="!editing" highlight="text" show-heading-level @select="selectHeading" />
+            </div>
+          </nav>
+          <div ref="railFooter" class="mt-auto max-h-7/10 shrink-0 overflow-y-auto overscroll-contain" />
+        </div>
       </div>
-      <div v-show="!$slots.assistant || railTab === 'tools'" ref="railFooter" class="max-h-7/10 shrink-0 overflow-y-auto overscroll-contain" />
     </aside>
     <template v-if="$slots.assistant">
       <button v-if="!railVisible" type="button" class="ui-btn-primary fixed right-5 bottom-5 z-30" @click="openMobilePanel('assistant')">
-        <Sparkles :size="16" aria-hidden="true" />{{ t('assistant.assistant') }}
+        <EggFried :size="16" aria-hidden="true" />{{ t('imagePanel.title') }}
       </button>
       <dialog ref="panelDialog" :aria-label="mobileTitle" class="article-panel-dialog m-auto rounded-panel border border-border bg-canvas p-4 text-ink backdrop:bg-black/35">
         <div class="mb-3 flex items-center justify-between">
@@ -182,6 +188,10 @@
           <button type="button" class="ui-btn" :aria-label="t('common.close')" @click="panelDialog?.close()"><X :size="16" /></button>
         </div>
         <div v-show="mobilePanel === 'info'" ref="infoMobile" class="flex min-h-0 flex-1 flex-col" />
+        <div v-if="!railVisible && mobilePanel === 'info'" class="mt-3 flex shrink-0 items-center justify-between gap-1 border-t border-border pt-3">
+          <slot name="editBack" />
+          <slot name="editActions" :floating="false" />
+        </div>
         <div v-show="mobilePanel === 'assistant'" ref="assistantMobile" class="flex min-h-0 flex-1 flex-col" />
       </dialog>
       <!-- 宽窄屏共用一个会话实例，旋转屏幕或切换目录时保留草稿和进行中的请求。 -->
@@ -192,10 +202,11 @@
 </template>
 
 <script setup lang="ts">
-import { CalendarDays, Clock3, Eye, FileText, ListTree, Sparkles, X } from 'lucide-vue-next'
+import { CalendarDays, Clock3, EggFried, Eye, FileText, ListTree, X } from 'lucide-vue-next'
 import { groupTocHeadings } from '~/utils/toc'
 import { articles, type BlogArticle } from '~/utils/articles'
 import { articleScrollHost, articleScrollToTop, sheetScrollKey } from '~/utils/sheetScroll'
+import { railWidthCss } from '~/utils/railWidth'
 
 const props = defineProps<{
   article: BlogArticle
@@ -203,6 +214,20 @@ const props = defineProps<{
   resolveHeading?: (id: string) => Element | null
 }>()
 const { t, n } = useI18n()
+const canEdit = useLocalArticleAccess()
+const route = useRoute()
+const localePath = useLocalePath()
+const backPath = ref(localePath('/library'))
+
+// 返回地址由文章页保管。切换分栏会重建操作按钮，从编辑页返回时仍需保留原来的列表筛选。
+function syncBackPath() {
+  if (props.editing) return
+  const previous = window.history.state?.back
+  const path = typeof previous === 'string' ? previous.split(/[?#]/, 1)[0] : undefined
+  if (path === localePath({ name: 'library-edit-slug', params: { slug: props.article.slug } })) return
+  backPath.value = path === localePath('/library') || path === localePath('/archive') ? previous : localePath('/library')
+}
+
 const { siteConfig } = useBlogContent()
 const { getArticleReads } = useContentMetrics()
 const logoSrc = useRuntimeConfig().app.baseURL + 'logo.svg'
@@ -221,18 +246,23 @@ const readingContent = useTemplateRef<HTMLElement>('readingContent')
 const heroEl = useTemplateRef<HTMLElement>('heroEl')
 const readingNav = useTemplateRef<HTMLElement>('readingNav')
 const tocRail = useTemplateRef<HTMLElement>('tocRail')
+const railTocList = useTemplateRef<HTMLElement>('railTocList')
+const popoverTocList = useTemplateRef<HTMLElement>('popoverTocList')
 const railEditor = useTemplateRef<HTMLElement>('railEditor')
 const railFooter = useTemplateRef<HTMLElement>('railFooter')
 const pageActive = ref(false)
 const railVisible = ref(false)
+const wrapTools = ref(false)
+const railWidth = ref<number | null>(null)
 const railTabs = [
   { key: 'info', label: 'editor.infoStep', icon: FileText },
-  { key: 'assistant', label: 'assistant.assistant', icon: Sparkles },
-  { key: 'tools', label: 'assistant.tools', icon: ListTree }
+  { key: 'assistant', label: 'imagePanel.title', icon: EggFried },
+  { key: 'toc', label: 'common.toc', icon: ListTree }
 ] as const
-const railTab = ref<typeof railTabs[number]['key']>('info')
+// 入口只决定首次打开哪个面板，编辑中切换标签无需导航，也不会重建正文和配图面板。
+const railTab = ref<typeof railTabs[number]['key']>(railTabs.find(tab => tab.key === route.query.panel)?.key ?? 'info')
 const mobilePanel = ref<'info' | 'assistant'>('info')
-const mobileTitle = computed(() => t(mobilePanel.value === 'info' ? 'editor.infoStep' : 'assistant.assistant'))
+const mobileTitle = computed(() => t(mobilePanel.value === 'info' ? 'editor.infoStep' : 'imagePanel.title'))
 const infoRail = useTemplateRef<HTMLElement>('infoRail')
 const infoMobile = useTemplateRef<HTMLElement>('infoMobile')
 const infoTarget = computed(() => railVisible.value ? infoRail.value : infoMobile.value)
@@ -240,7 +270,7 @@ const assistantRail = useTemplateRef<HTMLElement>('assistantRail')
 const assistantMobile = useTemplateRef<HTMLElement>('assistantMobile')
 const panelDialog = useTemplateRef<HTMLDialogElement>('panelDialog')
 const assistantTarget = computed(() => railVisible.value ? assistantRail.value : assistantMobile.value)
-// 从窄屏弹层回到双栏时继续展示刚才的面板；表单和对话各自只挂载一份。
+// 从窄屏弹层回到双栏时继续展示刚才的面板；表单和配图面板各自只挂载一份。
 watch(railVisible, wide => {
   if (wide && panelDialog.value?.open) {
     railTab.value = mobilePanel.value
@@ -262,21 +292,45 @@ const footerInRail = computed(() => pageActive.value && railVisible.value && !!r
 const attachScroll = inject(sheetScrollKey, null)
 let releaseScroll: (() => void) | undefined
 
-// 只在本次读写切换中传递位置，不能让另一篇文章或从文库重新进入时沿用旧偏移。
-const pendingPosition = useState<{ path: string, top: number } | null>('article-mode-position', () => null)
-const route = useRoute()
+// 富文本保留了阅读页折叠的额外空行。用阅读线上的非空段落及同文出现次序定位，
+// 相对封面测量距离，排除路由过渡动画带来的整体位移。
+function articleBlocks() {
+  return Array.from(readingContent.value?.querySelectorAll('.md-prose > *') ?? [])
+}
+function blockAnchor() {
+  if (!pastHero.value || !heroEl.value || !readingNav.value) return
+  const line = readingNav.value.getBoundingClientRect().bottom + 28
+  const blocks = articleBlocks()
+  const block = blocks.find(el => el.textContent?.trim() && el.getBoundingClientRect().bottom >= line)
+  if (!block) return
+  return {
+    text: block.textContent,
+    occurrence: blocks.filter(el => el.textContent === block.textContent).indexOf(block),
+    offset: block.getBoundingClientRect().top - heroEl.value.getBoundingClientRect().top
+  }
+}
+
+// 位置只在同一篇文章的读写切换中传递，从文库重新进入时不复用。
+const pendingPosition = useState<{
+  path: string, top: number, width: number | null, anchor: ReturnType<typeof blockAnchor>
+} | null>('article-mode-position', () => null)
 onBeforeRouteLeave((to, from) => {
   pendingPosition.value = articleScrollToTop(to, from)
     ? null
-    : { path: to.fullPath, top: articleScrollHost(readingPane.value).scrollTop }
+    : { path: to.fullPath, top: articleScrollHost(readingPane.value).scrollTop, width: railWidth.value, anchor: blockAnchor() }
 })
 
 async function restorePosition() {
-  if (!pendingPosition.value) return
-  // Tiptap 在下一次 DOM 更新时挂接正文，提前还原会被尚未撑开的滚动区域截断。
+  if (pendingPosition.value?.path !== route.fullPath) return
+  // 先恢复拖动后的分栏比例，再等待正文挂接和换行完成，避免读写切换后同一滚动位置对应不同段落。
+  railWidth.value = pendingPosition.value.width
   await nextTick()
   if (!heroEl.value?.isConnected || pendingPosition.value?.path !== route.fullPath) return
-  articleScrollHost(heroEl.value).scrollTo({ top: pendingPosition.value.top, behavior: 'instant' })
+  const { top, anchor } = pendingPosition.value
+  const block = anchor && articleBlocks().filter(el => el.textContent === anchor.text)[anchor.occurrence]
+  // 图片、特殊语法等找不到对应块时，仍按原来的滚动距离还原。
+  const delta = anchor && block ? block.getBoundingClientRect().top - heroEl.value.getBoundingClientRect().top - anchor.offset : 0
+  articleScrollHost(heroEl.value).scrollTo({ top: top + delta, behavior: 'instant' })
   pendingPosition.value = null
   syncReadingPosition()
 }
@@ -317,9 +371,22 @@ function syncReadingPosition() {
 
 watch(tocOpen, (open) => { if (open) syncReadingPosition() })
 watch(() => props.article.headings, syncReadingPosition, { flush: 'post' })
+// 等悬浮栏插槽里的 v-show 生效后再测量。只滚动目录自身，让当前项可见且正文保持原位。
+watch([activeHeadingId, railTab, railVisible, tocOpen], async () => {
+  await nextTick()
+  const list = tocOpen.value ? popoverTocList.value : railTocList.value
+  const current = list?.querySelector('[aria-current="location"]')
+  if (!list?.clientHeight || !current) return
+  const row = current.getBoundingClientRect()
+  const bounds = list.getBoundingClientRect()
+  if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
+  else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
+})
 function syncRail() {
   // 以文章实际可用宽度为准，站点侧栏折叠也可能触发分栏切换。
   railVisible.value = !!tocRail.value?.offsetWidth
+  // 矮窗口复用单行横向工具栏，为两张操作卡下方的内容留出空间。
+  wrapTools.value = (tocRail.value?.clientHeight ?? 0) >= 420
   if (railVisible.value) tocOpen.value = false
   syncReadingPosition()
 }
@@ -336,6 +403,7 @@ watch(tocRail, (rail, _, onCleanup) => {
 function connectScroll() {
   if (!readingPane.value || !readingContent.value || releaseScroll) return
   pageActive.value = true
+  syncBackPath()
   releaseScroll = attachScroll?.(readingPane.value, readingContent.value)
   window.addEventListener('scroll', syncReadingPosition, { passive: true })
   window.addEventListener('resize', syncReadingPosition)
@@ -368,9 +436,13 @@ onBeforeUnmount(disconnectScroll)
 }
 /* 读写模式都由内容区铺满文章底色，短文下方的留白也与封面弧线同色。 */
 .blog-content:has(.article-detail) {
+  --ui-article-canvas: #171717;
   padding: 0;
   background-color: var(--ui-article-canvas);
   transition: background-color 240ms ease;
+}
+:root[data-theme="light"] .blog-content:has(.article-detail) {
+  --ui-article-canvas: #ffffff;
 }
 
 /* 桌面内容格只负责分配高度，卡片各自绘制四边与圆角。正文在卡内滚动，栏间露出站点底色。 */
@@ -408,10 +480,12 @@ onBeforeUnmount(disconnectScroll)
   }
 
   .article-reading-pane,
-  .article-toc-rail { box-shadow: var(--ui-shadow-sheet); }
+  .article-edit-card,
+  .article-format-card,
+  .article-rail-content { box-shadow: var(--ui-shadow-sheet); }
 }
 
-/* 可用宽度足够时显示独立目录卡片；长目录只滚动列表，标题留在卡片顶部。 */
+/* 可用宽度足够时显示独立目录卡片；长目录只滚动列表。 */
 @container article-layout (min-width: 56rem) {
   .article-toc-rail { display: flex; }
   .article-toc-rail .toc-label { text-wrap: balance; }
@@ -419,11 +493,10 @@ onBeforeUnmount(disconnectScroll)
   .article-toc-popover { display: none; }
 }
 
-/* 矮窗口先收紧目录和工具卡片的留白，保留三排按钮的点击范围；再矮时仍可滚动。 */
+/* 矮窗口收紧留白，保留操作按钮的点击范围。 */
 @media (height < 48rem) {
-  .article-rail-tools { gap: .5rem; }
-  .article-rail-tools > nav { min-height: 6rem; padding-block: .5rem; }
-  .article-rail-tools > section { padding-block: .5rem; }
+  .article-rail-content { padding-block: .75rem; }
+  .article-edit-card { padding-block: .375rem; }
 }
 
 /* 目录跳转后，标题与阅读栏之间保留一段空隙。移动端还有站点顶栏。 */
@@ -471,7 +544,7 @@ onBeforeUnmount(disconnectScroll)
       linear-gradient(180deg, rgb(12 10 18 / 0.56) 0%, rgb(14 12 22 / 0.52) 48%, rgb(10 9 16 / 0.84) 100%);
 }
 
-/* 居中标题、分类标签与摘要 */
+/* 居中标题、标签与摘要 */
 
 .article-hero-center {
   max-height: 100%;

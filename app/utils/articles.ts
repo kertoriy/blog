@@ -9,7 +9,6 @@ export interface BlogArticle {
   slug: string
   title: string
   date: string
-  category: string
   tags: string[]
   readTime: string
   wordCount: number
@@ -76,28 +75,21 @@ function parseArticles(files: typeof articleFiles) {
 export function articleStats(articles: BlogArticle[]) {
   const totalArticles = articles.length
   const totalWords = articles.reduce((sum, article) => sum + article.wordCount, 0)
-  const totalTags = new Set(articles.flatMap(article => article.tags)).size
-  const categoryMap = new Map<string, number>()
-
+  // 同一篇文章可以有多个标签，文章总数独立于标签出现次数。
+  const tagCounts = new Map<string, number>()
   for (const article of articles) {
-    categoryMap.set(article.category, (categoryMap.get(article.category) ?? 0) + 1)
+    for (const tag of article.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
   }
 
-  const categories = Array.from(categoryMap.entries())
-    .map(([name, count]) => ({
-      name,
-      count,
-      percent: totalArticles ? Math.round((count / totalArticles) * 100) : 0
-    }))
+  const tags = Array.from(tagCounts, ([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count)
 
   return {
     totalArticles,
     totalWords,
     avgWords: totalArticles ? Math.round(totalWords / totalArticles) : 0,
-    totalTags,
-    totalCategories: categories.length,
-    categories,
+    totalTags: tags.length,
+    tags,
     latestDate: articles[0]?.date ?? '—'
   }
 }

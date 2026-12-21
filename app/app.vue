@@ -16,18 +16,27 @@
   <NuxtLayout>
     <NuxtPage
       :keepalive="{ max: 10, exclude: ['EditArticlePage', 'NewArticlePage'] }"
-      :page-key="r => routeBaseName(r) === 'library-edit-slug' ? 'edit:' + r.params.slug : routeBaseName(r) === 'library-new' ? 'library-new' : r.path"
+      :page-key="pageKey"
       :transition="{ name: 'page-content', mode: 'out-in' }"
     />
   </NuxtLayout>
 </template>
 
 <script setup lang="ts">
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
+import { sheetPagePath } from '~/utils/sheetScroll'
 
 const { t, localeCodes } = useI18n()
-// 只在同一次编辑中跨语言保留输入。离开后释放原文和撤销历史，再进入时重新读取文件。
 const routeBaseName = useRouteBaseName()
 const { fullScreenLoading } = useAppLoading()
+
+function pageKey(route: RouteLocationNormalizedLoaded) {
+  // 只在同一次编辑中跨语言保留输入。离开后释放原文和撤销历史，再进入时重新读取文件。
+  const name = routeBaseName(route)
+  if (name === 'library-edit-slug') return 'edit:' + route.params.slug
+  if (name === 'library-new') return 'library-new'
+  return sheetPagePath(route)
+}
 
 const localeHead = useLocaleHead()
 // 结构化数据与 i18n 共用规范网址，避免将筛选参数、章节锚点和本地开发地址当成新页面。

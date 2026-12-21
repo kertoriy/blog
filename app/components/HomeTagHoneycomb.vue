@@ -84,10 +84,9 @@ import {
   Hexagon,
   Layers,
   Sparkles,
-  Tag,
   Workflow
 } from 'lucide-vue-next'
-import { articles, siteArticleStats } from '~/utils/articles'
+import { siteArticleStats } from '~/utils/articles'
 
 const { t } = useI18n()
 
@@ -129,29 +128,12 @@ function makeAmbientCells(prefix: string, count: number): HexCell[] {
 
 // 7 行 12 - 13 - 12 - 13 - 12 - 13 - 12 满屏蜂巢阵列（87 格无缝咬合）
 const honeycombRows = computed<HexCell[][]>(() => {
-  const tagCounts = new Map<string, number>()
-  for (const article of articles) {
-    for (const tag of article.tags) {
-      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
-    }
-  }
-
-  const tagCells: HexCell[] = Array.from(tagCounts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, count]) => ({
-      id: `tag-${name}`,
-      label: name,
-      meta: t('count.articles', count),
-      to: { path: '/library', query: { q: name } },
-      icon: iconMap[name] ?? Hash
-    }))
-
-  const categoryCells: HexCell[] = siteArticleStats.categories.map(cat => ({
-    id: `cat-${cat.name}`,
-    label: cat.name,
-    meta: t('library.categoryCount', { count: cat.count }),
-    to: { path: '/library', query: { q: cat.name } },
-    icon: iconMap[cat.name] ?? Tag
+  const tagCells: HexCell[] = siteArticleStats.tags.map(({ name, count }) => ({
+    id: `tag-${name}`,
+    label: name,
+    meta: t('count.articles', count),
+    to: { path: '/library', query: { tag: name } },
+    icon: iconMap[name] ?? Hash
   }))
 
   const extraCells: HexCell[] = [
@@ -171,7 +153,7 @@ const honeycombRows = computed<HexCell[][]>(() => {
     }
   ]
 
-  const surrounding = [...tagCells, ...categoryCells, ...extraCells].slice(0, 12)
+  const surrounding = [...tagCells, ...extraCells].slice(0, 12)
 
   const hubCell: HexCell = {
     id: 'hub-center',

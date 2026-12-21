@@ -219,7 +219,6 @@ function downloadArticle() {
   const current = props.article
   const metaParts = [
     t('article.published', { date: current.date }),
-    t('library.category', { name: current.category }),
     current.tags.length ? t('article.tags', { tags: current.tags.join(' / ') }) : '',
     t('article.by', { author: siteConfig.value.brand })
   ].filter(Boolean)

@@ -128,7 +128,6 @@
 
 <script setup lang="ts">
 import {
-  Archive,
   BookOpen,
   Compass,
   Feather,
@@ -152,6 +151,7 @@ const props = defineProps<{ theme: BlogTheme, mobile?: boolean, collapsed?: bool
 const emit = defineEmits<{ navigate: [], close: [], collapse: [], expand: [], 'set-theme': [theme: BlogTheme] }>()
 
 const localePath = useLocalePath()
+const routeBaseName = useRouteBaseName()
 const route = useRoute()
 const baseURL = useRuntimeConfig().app.baseURL
 const logoSrc = `${baseURL}logo.svg`
@@ -165,7 +165,6 @@ function toggleThemeQuick() {
 const navItems = computed(() => [
   { label: t('nav.home'), sub: 'Home', meta: t('nav.overview'), to: '/', icon: House },
   { label: t('nav.library'), sub: 'Library', meta: t('count.articles', articles.length), to: '/library', icon: BookOpen },
-  { label: t('nav.archive'), sub: 'Archive', meta: articles[0]?.date.slice(0, 4) ?? '2026', to: '/archive', icon: Archive },
   { label: t('nav.notes'), sub: 'Moments', meta: t('count.notes', notes.length), to: '/notes', icon: NotebookPen },
   { label: t('nav.sites'), sub: 'Sites', meta: t('count.sites', siteLinks.value.length), to: '/sites', icon: Compass },
   { label: t('nav.friends'), sub: 'Friends', meta: t('count.friends', friends.value.length), to: '/friends', icon: HeartHandshake },
@@ -173,6 +172,8 @@ const navItems = computed(() => [
 ])
 
 function isActive(path: string) {
+  // 归档是文库的时间线视图，旧网址和英文路由也只高亮文库。
+  if (path === '/library' && routeBaseName(route) === 'archive') return true
   const localized = localePath(path)
   return route.path.replace(/\/+$/, '') === localized.replace(/\/+$/, '') || (path !== '/' && route.path.startsWith(`${localized}/`))
 }

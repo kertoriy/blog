@@ -2,26 +2,80 @@
   <div class="friends-page flex w-full flex-col pt-1 pb-4">
     <h1 class="sr-only">{{ t('nav.friends') }}</h1>
     <ReadingRail :label="t('nav.friends')">
-      <PageToolbar source-page="friends">
-        <div class="ml-auto flex h-9.5 items-center">
+      <!-- 发布后没有编辑操作，连同工具栏一起省略，不占据统计区上方的空间。 -->
+      <template v-if="canEditSource" #actions="{ wide }">
+        <PageToolbar source-page="friends" :wide="wide" />
+      </template>
+      <!-- 空列表也显示收录数量，分组和占比由统计组件在有数据时展示。 -->
+      <ReadingStats
+        class="friend-stats shrink-0"
+        :title="t('readingStats.friends')" :label="t('readingStats.blogs')" :summary="t('count.friends', friends.length)"
+        :distribution="t('readingStats.byGroup')" :groups="groupCounts"
+      />
+
+      <!-- 标题独立于内容框，标题与内容之间沿用文章字段的间距。 -->
+      <section id="friend-exchange" aria-labelledby="friend-group-title"
+        class="@container/exchange mt-3.5 flex shrink-0 flex-col gap-1.5 text-ink">
+        <h2 id="friend-group-title" class="ui-tag">
+          <Link2 :size="15" aria-hidden="true" />{{ t('friends.apply') }}
+        </h2>
+        <div class="friend-contact relative flex items-center gap-y-2 rounded-card border border-border bg-surface p-1.5"
+          :class="groupQrSrc ? 'has-qr flex-wrap justify-between gap-x-3' : 'flex-col'">
+          <div v-if="groupQrSrc" class="friend-qr-frame aspect-square overflow-hidden rounded-2xl border border-border bg-white">
+            <img ref="groupQrImage" :src="groupQrSrc" :alt="t('friends.qr')" class="friend-group-qr block size-full object-contain"
+              @error="failedGroupQr = groupQrSrc">
+          </div>
+          <p v-else class="text-center text-[13px] leading-relaxed text-balance text-ink-secondary">
+            {{ t('friends.searchGroup') }}
+          </p>
+          <!-- 二维码不可用时保留复制入口，方便访客在 QQ 中搜索。 -->
           <button
             type="button"
-            class="ui-floating-btn text-accent-ink hover:border-accent hover:text-accent-ink"
-            aria-haspopup="dialog"
-            aria-controls="friend-exchange"
-            @click="groupDialog?.showModal()"
+            class="friend-group-copy flex min-h-9 max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-canvas px-1.5 text-[13px] transition-colors hover:border-accent/40 hover:text-accent-ink focus-visible:outline-accent"
+            :aria-label="`${groupCopyLabel} ${groupContact}`" :title="groupCopyLabel"
+            @click="copyText('group', groupContact)"
           >
-            <Plus :size="15" aria-hidden="true" />
-            {{ t('friends.apply') }}
+            <span class="min-w-0 font-medium tracking-wide tabular-nums wrap-anywhere select-all">{{ groupContact }}</span>
+            <component :is="copiedKey === 'group' ? Check : Copy" :size="14" class="shrink-0 text-accent-ink" aria-hidden="true" />
           </button>
         </div>
-        <template #reading>
-          <ReadingStats
-            :title="t('readingStats.friends')" :label="t('readingStats.blogs')"
-            :distribution="t('readingStats.byGroup')" :groups="groupCounts"
-          />
-        </template>
-      </PageToolbar>
+      </section>
+
+      <!-- 本站资料独立展示，窄屏布局按资料卡自身的宽度调整。 -->
+      <section id="friend-site-info" aria-labelledby="friend-site-title"
+        class="@container/site-info mt-3.5 flex shrink-0 flex-col gap-1.5 text-ink">
+        <header class="flex items-center justify-between gap-2">
+          <h2 id="friend-site-title" class="ui-tag">
+            <IdCard :size="15" aria-hidden="true" />{{ t('friends.siteInfo') }}
+          </h2>
+          <button
+            type="button"
+            class="inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-surface px-2.5 text-xs text-ink-secondary transition-colors hover:border-accent/40 hover:text-accent-ink focus-visible:outline-accent"
+            @click="copySelfJson"
+          >
+            <Check v-if="copiedKey === 'self-json'" :size="14" class="text-accent-ink" aria-hidden="true" />
+            <Copy v-else :size="14" aria-hidden="true" />
+            {{ copiedKey === 'self-json' ? t('friends.copiedJson') : t('friends.quickCopy') }}
+          </button>
+        </header>
+        <div class="flex flex-col rounded-card border border-border bg-surface p-2">
+          <button
+            v-for="field in selfFields"
+            :key="field.key"
+            type="button"
+            class="group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:text-accent-ink focus-visible:text-accent-ink focus-visible:outline-accent"
+            :class="{ 'text-accent-ink': copiedKey === field.key }"
+            :title="t('friends.copyField', { field: field.label })"
+            @click="copyText(field.key, field.value)"
+          >
+            <span class="w-12 shrink-0 text-xs text-ink-muted @max-xs/site-info:w-10">{{ field.label }}</span>
+            <span class="min-w-0 flex-1 text-[13px] leading-relaxed wrap-anywhere @max-xs/site-info:text-xs">{{ field.value }}</span>
+            <Check v-if="copiedKey === field.key" :size="14" class="shrink-0 text-accent-ink" aria-hidden="true" />
+            <Copy v-else :size="14" class="shrink-0 text-ink-muted transition-opacity group-hover:text-accent-ink group-focus-visible:text-accent-ink pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-visible:opacity-100" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+      <span role="status" class="sr-only">{{ copiedKey ? t('common.copied') : '' }}</span>
     </ReadingRail>
     <!-- 友链分组卡片网格 -->
     <div v-if="groupedFriends.length" class="friends-groups flex flex-col gap-6">
@@ -68,9 +122,9 @@
             <div class="friend-info flex min-w-0 flex-1 flex-col gap-1">
               <div class="friend-head-row flex items-center justify-between gap-2">
                 <h3 class="friend-name m-0 min-w-0 truncate text-[14.5px] font-semibold leading-[1.3] tracking-[-0.01em] transition-colors duration-150">{{ friend.name }}</h3>
-                <span class="friend-tag shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-[background-color,color] duration-150">{{ friend.tag }}</span>
+                <span v-if="friend.tag" class="friend-tag shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-[background-color,color] duration-150">{{ friend.tag }}</span>
               </div>
-              <p class="friend-desc m-0 line-clamp-2 min-h-[2.6em] text-[12.5px] leading-[1.58] text-ink-secondary">{{ friend.desc }}</p>
+              <p v-if="friend.desc" class="friend-desc m-0 line-clamp-2 min-h-[2.6em] text-[12.5px] leading-[1.58] text-ink-secondary">{{ friend.desc }}</p>
             </div>
           </a>
         </div>
@@ -79,130 +133,33 @@
     <p v-else class="m-0 rounded-card border border-dashed border-border py-14 text-center text-sm text-ink-muted">
       {{ t('friends.empty') }}
     </p>
-
-    <!-- 原生对话框负责焦点管理和 Esc 关闭，内层容器覆盖面板，只有点击遮罩才触发 self。 -->
-    <dialog
-      id="friend-exchange"
-      ref="groupDialog"
-      aria-labelledby="friend-group-title"
-      aria-describedby="friend-group-info"
-      class="friend-dialog m-auto max-h-[calc(100dvh-1.5rem)] w-11/12 max-w-96 overflow-y-auto overscroll-contain rounded-card border border-border bg-canvas p-0 text-ink"
-      @click.self="groupDialog?.close()"
-      @close="resetExchange"
-    >
-      <!-- 矮屏需要滚动到资料末尾，关闭按钮始终可用，透明区域不阻挡扫码或复制。 -->
-      <div class="pointer-events-none sticky top-0 z-10 h-0">
-        <button
-          type="button"
-          class="pointer-events-auto absolute top-1 right-1 grid size-9 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-accent"
-          :aria-label="t('common.close')"
-          @click="groupDialog?.close()"
-        >
-          <X :size="17" aria-hidden="true" />
-        </button>
-      </div>
-      <header class="friend-invitation relative flex min-h-28 items-center overflow-hidden border-b border-border px-6 py-5 max-[23rem]:px-4">
-        <div class="pr-9" :class="{ 'friend-invitation-copy': mascotSrc }">
-          <h2 id="friend-group-title" class="text-xl font-semibold">{{ t('friends.exchange') }}</h2>
-          <p id="friend-group-info" class="mt-2 text-[13px] leading-relaxed text-balance text-ink-secondary">
-            {{ t('friends.contactMe') }}
-          </p>
-        </div>
-        <img v-if="mascotSrc" :src="mascotSrc" alt="" loading="lazy" class="friend-mascot pointer-events-none absolute bottom-0 object-cover object-top select-none">
-      </header>
-      <div class="flex flex-col items-center gap-2 px-5 pt-5 pb-4" :class="{ 'friend-contact-compact': showSiteInfo }">
-        <!-- 保留二维码四周的白边，暗色主题下也能完整识别。长按可保存原始群卡。 -->
-        <div v-if="groupQrSrc" class="friend-qr-frame aspect-square w-46 max-w-full overflow-hidden rounded-xl bg-white">
-          <img
-            :src="groupQrSrc"
-            :alt="t('friends.qr')"
-            loading="lazy"
-            class="friend-group-qr block size-full object-contain"
-            @error="failedGroupQr = groupQrSrc"
-          >
-        </div>
-        <!-- 群号本身就是复制入口。图片加载失败时，仍可按群号或群名搜索。 -->
-        <button
-          type="button"
-          class="group inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm transition-colors hover:bg-surface focus-visible:outline-accent"
-          :aria-label="`${groupCopyLabel} ${groupNumber || siteConfig.fanGroupName}`"
-          :title="groupCopyLabel"
-          @click="copyText('group', groupNumber || siteConfig.fanGroupName)"
-        >
-          <span class="shrink-0 text-ink-secondary">{{ groupNumber ? t('friends.groupNumber') : t('friends.groupName') }}</span>
-          <span class="min-w-0 font-medium tracking-wide tabular-nums wrap-anywhere select-all">{{ groupNumber || siteConfig.fanGroupName }}</span>
-          <Check v-if="copiedKey === 'group'" :size="15" class="shrink-0 text-accent-ink" aria-hidden="true" />
-          <Copy v-else :size="15" class="shrink-0 text-ink-muted group-hover:text-accent-ink" aria-hidden="true" />
-        </button>
-      </div>
-      <!-- 展开只影响逐项查看和复制，整份 JSON 始终可直接复制。 -->
-      <div class="px-6 pb-2 max-[23rem]:px-4">
-        <div class="flex items-center justify-between gap-2 border-t border-border pt-2 text-[13px]">
-          <button
-            type="button"
-            class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-sm font-medium hover:text-accent-ink focus-visible:outline-accent"
-            :aria-expanded="showSiteInfo"
-            aria-controls="friend-site-info"
-            @click="toggleSiteInfo"
-          >
-            {{ t('friends.siteInfo') }}
-            <ChevronDown :size="14" aria-hidden="true" class="text-ink-muted motion-safe:transition-transform" :class="{ 'rotate-180': showSiteInfo }" />
-          </button>
-          <button
-            type="button"
-            class="min-h-10 cursor-pointer rounded-sm text-accent-ink underline-offset-4 hover:underline focus-visible:outline-accent"
-            @click="copySelfJson"
-          >
-            {{ copiedKey === 'self-json' ? t('friends.copiedJson') : t('friends.quickCopy') }}
-          </button>
-        </div>
-        <div v-show="showSiteInfo" id="friend-site-info" ref="siteInfo" class="-mx-2 flex flex-col pb-2">
-          <button
-            v-for="field in selfFields"
-            :key="field.key"
-            type="button"
-            class="group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface focus-visible:outline-accent"
-            :class="{ 'text-accent-ink': copiedKey === field.key }"
-            :title="t('friends.copyField', { field: field.label })"
-            @click="copyText(field.key, field.value)"
-          >
-            <span class="w-12 shrink-0 text-xs text-ink-muted max-[23rem]:w-10">{{ field.label }}</span>
-            <span class="min-w-0 flex-1 text-[13px] leading-relaxed wrap-anywhere max-[23rem]:text-xs">{{ field.value }}</span>
-            <Check v-if="copiedKey === field.key" :size="14" class="shrink-0 text-accent-ink" aria-hidden="true" />
-            <Copy v-else :size="14" class="shrink-0 text-ink-muted transition-opacity group-hover:text-accent-ink group-focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <span role="status" class="sr-only">{{ copiedKey ? t('common.copied') : '' }}</span>
-    </dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Check, ChevronDown, Copy, Plus, X } from 'lucide-vue-next'
+import { Check, Copy, IdCard, Link2 } from 'lucide-vue-next'
 import type { FriendItem } from '~/utils/content'
 
 const { t } = useI18n()
-// 友链分组、统计和申请弹窗都使用当前阅读语言的已保存内容，编辑草稿不影响展示。
-const { siteConfig, friends, about } = useBlogContent()
+const canEditSource = useLocalArticleAccess()
+// 友链分组、统计和申请说明使用当前阅读语言的已保存内容，编辑草稿不影响展示。
+const { siteConfig, friends } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
 const failedAvatars = ref<Record<string, boolean>>({})
 const copiedKey = ref<string | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | undefined
 
-const groupDialog = useTemplateRef<HTMLDialogElement>('groupDialog')
-const siteInfo = useTemplateRef<HTMLDivElement>('siteInfo')
+const groupQrImage = useTemplateRef<HTMLImageElement>('groupQrImage')
 const failedGroupQr = ref('')
-const showSiteInfo = ref(false)
-const mascotSrc = computed(() => resolveImage(about.value.personality.mascot))
 
 const groupedFriends = computed(() => {
   const map = new Map<string, FriendItem[]>()
   for (const item of friends.value) {
-    const list = map.get(item.group) ?? []
+    const group = item.group || t('friends.ungrouped')
+    const list = map.get(group) ?? []
     list.push(item)
-    map.set(item.group, list)
+    map.set(group, list)
   }
   return Array.from(map.entries()).map(([group, items]) => ({ group, items }))
 })
@@ -213,12 +170,19 @@ const groupCounts = computed(() => groupedFriends.value.map(({ group, items }) =
 
 // YAML 中未加引号的群号会被解析成数字，展示和复制统一使用同一份文本。
 const groupNumber = computed(() => String(siteConfig.value.fanGroupNumber ?? '').trim())
+const groupContact = computed(() => groupNumber.value || siteConfig.value.fanGroupName)
 const groupCopyLabel = computed(() => groupNumber.value ? t('friends.copyGroupNumber') : t('friends.copyGroupName'))
 
 // 二维码是可选入口，加载失败只隐藏图片，不影响按群号加群。
 const groupQrSrc = computed(() => {
   const src = resolveImage(siteConfig.value.fanGroupQr?.trim())
   return src === failedGroupQr.value ? '' : src
+})
+
+// 静态首屏可能在 Vue 接管前就已加载失败，此时不会再收到图片的 error 事件。
+onMounted(() => {
+  const image = groupQrImage.value
+  if (image?.complete && !image.naturalWidth) failedGroupQr.value = groupQrSrc.value
 })
 
 const selfFields = computed(() => [
@@ -235,22 +199,6 @@ function resolveImage(path?: string) {
 
 function handleAvatarError(key: string) {
   failedAvatars.value = { ...failedAvatars.value, [key]: true }
-}
-
-async function toggleSiteInfo() {
-  showSiteInfo.value = !showSiteInfo.value
-  if (!showSiteInfo.value) return
-  // 等弹窗按新高度居中后，仅在矮屏上滚动被裁掉的资料，避免展开后看不到最后几项。
-  await nextTick()
-  siteInfo.value?.scrollIntoView({ block: 'nearest' })
-}
-
-// 重新打开时先显示加群方式，避免沿用上次展开资料后的滚动位置和复制提示。
-function resetExchange() {
-  showSiteInfo.value = false
-  copiedKey.value = null
-  clearTimeout(copyTimer)
-  groupDialog.value?.scrollTo(0, 0)
 }
 
 async function copyText(key: string, text: string) {
@@ -274,8 +222,11 @@ async function copySelfJson() {
   await copyText('self-json', JSON.stringify(payload, null, 2))
 }
 
-// Nuxt 缓存页面时不会立即卸载，返回友链页时应保持弹窗关闭。
-onDeactivated(() => groupDialog.value?.close())
+// 离开缓存页时清除复制提示，避免返回时仍显示上次的成功状态。
+onDeactivated(() => {
+  clearTimeout(copyTimer)
+  copiedKey.value = null
+})
 onBeforeUnmount(() => clearTimeout(copyTimer))
 </script>
 
@@ -361,59 +312,26 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
   color: var(--ui-accent-ink);
 }
 
-.friend-dialog {
-  box-shadow: 0 12px 44px rgb(21 14 40 / 12%), var(--ui-shadow-float);
+/* 两项等宽，剩余空间只留在中间，四周统一使用卡片内边距。 */
+.friend-contact.has-qr > * {
+  width: clamp(7.5rem, 35cqi, 9rem);
 }
 
-.friend-dialog::backdrop {
-  background: rgb(24 18 42 / 24%);
-  backdrop-filter: blur(3px);
-}
-
-.friend-invitation {
-  background: color-mix(in srgb, var(--ui-accent) 5%, var(--ui-canvas));
-}
-
-/* 和「关于」页共用人物插画，只露出上半身，窄屏给邀请语留出换行空间。 */
-.friend-invitation-copy {
-  padding-right: clamp(5rem, 29vw, 7rem);
-}
-
-.friend-mascot {
-  right: 2.375rem;
-  width: min(23vw, 6rem);
-  aspect-ratio: 1 / 1.04;
-  transform: scaleX(-1);
-}
-
-/* 矮屏展开资料时优先压缩留白和二维码，给标题、群号及四行资料预留空间。 */
-@media (height < 40rem) {
-  .friend-contact-compact {
-    padding-block: 0.5rem;
-    gap: 0.25rem;
-  }
-
-  .friend-contact-compact .friend-qr-frame {
-    width: clamp(8rem, 100dvh - 27rem, 11.5rem);
+/* 两个最小宽度、列间距、内边距和边框放不下时，换行后各自居中。 */
+@container exchange (width < calc(16.5rem + 2px)) {
+  .friend-contact.has-qr {
+    justify-content: center;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .friend-dialog[open] {
-    animation: friend-dialog-in 200ms cubic-bezier(.2, .8, .2, 1);
+@container exchange (width >= 20rem) {
+  .friend-contact.has-qr::after {
+    content: "";
+    position: absolute;
+    inset-block: 20%;
+    left: calc(50% - 0.5px);
+    border-left: 1px dashed var(--ui-border-strong);
   }
-
-  .friend-dialog[open]::backdrop {
-    animation: friend-backdrop-in 160ms ease-out;
-  }
-}
-
-@keyframes friend-dialog-in {
-  from { opacity: 0; transform: translateY(6px) scale(.98); }
-}
-
-@keyframes friend-backdrop-in {
-  from { opacity: 0; }
 }
 
 /* 只裁这张 1156 × 2055 的 QQ 群卡，取以 (578, 1071) 为中心的 850 像素方形。

@@ -3,7 +3,7 @@
     <ol class="chat-feed my-0 flex w-full min-w-0 list-none flex-col gap-7 pb-2 pl-0" :aria-label="t('notes.feed')">
       <li v-for="note in loaded" :key="`${note.date}:${note.offset}`" class="chat-entry flex w-full flex-col items-center gap-2.5">
         <div class="chat-meta-row flex items-center justify-center">
-          <time class="feed-date-pill" :datetime="note.date">{{ note.date }}</time>
+          <time class="feed-date-pill" :datetime="note.date.replace(' ', 'T')">{{ note.date }}</time>
         </div>
 
         <article class="chat-bubble relative w-full overflow-hidden text-left rounded-2xl border border-dashed transition-[border-color,background-color,box-shadow] duration-200 ease-out px-5 py-4.5 @max-[600px]/blog-content:px-4 @max-[600px]/blog-content:py-3.5" :style="{ '--tag-tint': noteTagColors[note.tag] }">
@@ -38,21 +38,18 @@ const { t } = useI18n()
 const props = defineProps<{ items: NoteItem[], filter: string }>()
 const renderBody = (body: string) => renderMarkdown(body, { preserveLineBreaks: true, belowTitle: true }).html
 const pageSize = 5
-const bodies = import.meta.glob<string[]>('../content/notes/*.yaml', { query: '?note-body', import: 'default' })
 
-// 首批由 Nuxt 预渲染，后续批次按需读取构建产物，纯静态部署也能翻阅完整时间线。
-function readBatch(start: number) {
-  return Promise.all(props.items.slice(start, start + pageSize).map(async note => {
-    const month = note.date.slice(0, 7)
-    const monthBodies = await bodies[`../content/notes/${month}.yaml`]!()
-    const body = monthBodies[note.offset]!
-    return { ...note, html: renderBody(body) }
+// 首批由 Nuxt 预渲染，后续复用同一份正文模块，每批仅渲染可见记录。
+async function readBatch(start: number) {
+  const { default: bodies } = await import('../content/notes/notes.yaml?note-body')
+  return props.items.slice(start, start + pageSize).map(note => ({
+    ...note, html: renderBody(bodies[note.offset]!)
   }))
 }
 
 const { data: first, status, refresh } = useAsyncData(`notes-feed-${props.filter}`, () => readBatch(0))
 const following = shallowRef<Awaited<ReturnType<typeof readBatch>>>([])
-// 阅读和分栏编辑都从同一份已保存的正文读取，切换模式保留已加载的批次。
+// 阅读只使用已保存的正文，切换模式时保留已加载的批次。
 const loaded = computed(() => [...(first.value ?? []), ...following.value])
 const hasMore = computed(() => loaded.value.length < props.items.length)
 const loading = ref(false)

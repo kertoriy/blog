@@ -16,7 +16,7 @@ export function signArticleOriginal(slug: string, raw: string) {
 }
 
 async function lookupArticle(slug: string, ignoreCase = false) {
-  // 客户端只提供文章标识。文件名从实际目录匹配，兼容中文文件名和无 slug 的旧文章。
+  // slug 只用于匹配文章。文件名以目录项为准，兼容中文文件名和未填写 slug 的旧稿。
   if (await realpath(directory) !== directory) throw createError({ statusCode: 403, message: '内容目录已变更' })
   let match
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -24,11 +24,11 @@ async function lookupArticle(slug: string, ignoreCase = false) {
     const path = join(directory, entry.name)
     const raw = await readFile(path, 'utf8')
     const { meta, body } = parseFrontmatter(raw)
-    const id = meta.slug === 'untitled' ? basename(entry.name, '.md') : meta.slug
+    const id = meta.slug && meta.slug !== 'untitled' ? meta.slug : basename(entry.name, '.md')
     if (ignoreCase ? slug.toLowerCase() === id.toLowerCase() : slug === id) {
       // 重复标识无法唯一定位文件，不能依赖目录遍历顺序编辑或删除其中一篇。
       if (match) throw createError({ statusCode: 409, message: '多篇文章使用了同一标识，请先检查本地文件' })
-      match = { path, raw, meta: { ...meta, slug: id }, body, revision: digest(raw) }
+      match = { path, filename: entry.name, raw, meta: { ...meta, slug: id }, body, revision: digest(raw) }
     }
   }
   return match
@@ -75,8 +75,9 @@ export async function trashLocalArticle(slug: string, revision: string) {
 }
 
 export async function createLocalArticle(slug: string, content: string) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug === 'new') throw createError({ statusCode: 400, message: '文章标识无效' })
-  const duplicate = () => createError({ statusCode: 409, message: '文章标识已存在，请更换' })
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug === 'new') throw createError({ statusCode: 400, message: '生成的文件名无效' })
+  const filename = slug + '.md'
+  const duplicate = () => createError({ statusCode: 409, message: '文件名或文章地址已被占用，请重试' })
   if (await lookupArticle(slug, true)) throw duplicate()
   // 先写完暂存文件，再创建指向它的正式文件名。并发新建同一标识时只有一个能成功。
   const temporary = join(directory, randomUUID() + '.creating')
@@ -86,15 +87,23 @@ export async function createLocalArticle(slug: string, content: string) {
       await handle.writeFile(content, 'utf8')
       await handle.sync()
     } finally { await handle.close() }
-    await link(temporary, join(directory, slug + '.md'))
+    await link(temporary, join(directory, filename))
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw duplicate()
     throw createError({ statusCode: 500, message: '保存失败，请检查本地内容目录' })
   } finally { await unlink(temporary) }
-  return { slug, revision: digest(content) }
+  return { slug, filename, revision: digest(content) }
 }
 
-type ArticleFields = Pick<Awaited<ReturnType<typeof findLocalArticle>>['meta'], 'title' | 'date' | 'category' | 'summary' | 'cover' | 'tags'>
+type ArticleFields = Pick<Awaited<ReturnType<typeof findLocalArticle>>['meta'], 'title' | 'date' | 'summary' | 'cover' | 'tags'>
+
+// 旧分类可长达 80 字，合并后也可能超过 20 项。允许保留或删减这些旧值，新增项仍按标签限制校验。
+export function assertArticleTagLimits(tags: string[], previous: string[] = []) {
+  const existing = new Set(previous)
+  if (tags.some(tag => !existing.has(tag) && (tags.length > 20 || tag.length > 50))) {
+    throw createError({ statusCode: 400, message: '最多添加 20 个标签，每个标签最多 50 个字符' })
+  }
+}
 
 function conflict() {
   return createError({ statusCode: 409, message: '文件已被修改，请保留需要的文字并重新读取原文' })
@@ -111,6 +120,7 @@ export async function restoreLocalArticle(slug: string, revision: string, raw: s
 export async function updateLocalArticle(slug: string, revision: string, fields: ArticleFields, body: string) {
   const article = await findLocalArticle(slug)
   if (revision !== article.revision) throw conflict()
+  assertArticleTagLimits(fields.tags, article.meta.tags)
   const { raw } = article
   const eol = raw.includes('\r\n') ? '\r\n' : '\n'
   const header = /^(\uFEFF?\s*?---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/.exec(raw)
@@ -121,6 +131,8 @@ export async function updateLocalArticle(slug: string, revision: string, fields:
     // 只修改作者编辑过的字段，保留 YAML 注释、Studio 扩展字段及手工设定的阅读时长。
     const doc = parseDocument(header?.[2] || '{}')
     if (doc.errors.length || !isMap(doc.contents)) throw createError({ statusCode: 422, message: '请先修复原文件中的 Frontmatter' })
+    // 仅在标签被改动时迁移旧分类。保留原分类会让已删除的标签在下次读取时重新出现。
+    if (changed.includes('tags') && typeof doc.get('category') === 'string') doc.delete('category')
     for (const key of changed) doc.set(key, fields[key])
     prefix = (header?.[1] ?? '---' + eol) + doc.toString().trimEnd().replace(/\n/g, eol) + eol + '---' + eol
   }
@@ -130,8 +142,8 @@ export async function updateLocalArticle(slug: string, revision: string, fields:
 }
 
 async function replaceArticle(article: Awaited<ReturnType<typeof findLocalArticle>>, next: string) {
-  const { path, raw, revision, meta: { slug } } = article
-  if (next === raw) return { slug, revision }
+  const { path, filename, raw, revision, meta: { slug } } = article
+  if (next === raw) return { slug, filename, revision }
 
   // 同一原文件使用独占暂存文件。完整写入后复核版本，再原子替换，失败时保留原件。
   const temporary = path + '.editing'
@@ -153,5 +165,5 @@ async function replaceArticle(article: Awaited<ReturnType<typeof findLocalArticl
   } finally {
     if (!replaced) await unlink(temporary)
   }
-  return { slug, revision: digest(next) }
+  return { slug, filename, revision: digest(next) }
 }

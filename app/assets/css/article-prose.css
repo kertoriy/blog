@@ -1,122 +1,142 @@
+/* 正文单独使用中性色，亮暗模式共用同一套层级；阅读页与编辑器继承相同色板。 */
+:is(.article-reader, .md-prose) {
+  --article-text: #c7c7c7;
+  --article-heading: #f2f2f2;
+  --article-muted: #a5a5a5;
+  --article-surface: #242424;
+  --article-tag: #282828;
+  --article-tag-text: #c2c2c2;
+  --article-tag-border: #383838;
+  --article-border: #414141;
+  --article-terminal: #1d1f21;
+  --article-terminal-bar: #292b2e;
+  --article-terminal-border: #3a3c40;
+  --article-terminal-ink: #e8e8e8;
+  --article-shadow: #ffffff;
+  --article-selection: rgb(200 200 200 / 0.25);
+}
+
+:root[data-theme="light"] :is(.article-reader, .md-prose) {
+  --article-text: #414141;
+  --article-heading: #171717;
+  --article-muted: #666666;
+  --article-surface: #f5f5f5;
+  --article-tag: #f4f4f4;
+  --article-tag-text: #626262;
+  --article-tag-border: #e8e8e8;
+  --article-border: #dedede;
+  --article-shadow: #000000;
+  --article-selection: rgb(80 80 80 / 0.18);
+}
+
 /* 阅读页输出带 md-* 类的 HTML，Tiptap 生成原生标签。两处共用同一套正文排版。 */
 .md-prose {
   --article-font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-  --article-paragraph-gap: 0.8em;
-  counter-reset: md-h2;
+  --article-paragraph-gap: 1em;
   overflow-wrap: anywhere;
   /* 优先使用本机的阅读字体，缺少首选中文字体时继续回退，无需下载字体后重排。 */
   font-family: "Inter", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 1rem;
-  line-height: 1.75;
-  color: color-mix(in srgb, var(--ui-ink-secondary) 80%, var(--ui-ink));
+  line-height: 1.95;
+  color: var(--article-text);
 }
 
-:is(.md-prose .md-h1, .md-prose:where(.tiptap) h1) {
-  margin-top: 2.25rem;
-  margin-bottom: 1rem;
+/* 阅读页将 Markdown 标题降一级以保留页面主标题；按原始层级与编辑器标签匹配，保证读写排版一致。 */
+.md-prose :is(.md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6),
+.md-prose:where(.tiptap) :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+  margin-block: 1.5rem 0.625rem;
   scroll-margin-top: 1.5rem;
-  border-inline-start: 3px solid var(--ui-accent);
-  padding-inline-start: 0.625rem;
-  font-size: 1.5rem;
-  line-height: 1.4;
-  font-weight: 600;
-  color: var(--ui-ink);
+  font-family: inherit;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--article-heading);
+  /* 保留编辑器里的空格与中文换行机会，阅读模式和编辑模式使用相同规则。 */
+  white-space: pre-wrap;
+  line-break: auto;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+
+  &:first-child { margin-block-start: 0; }
+  & + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: 1.125rem; }
+  & + p { margin-block-start: 0.625rem; }
+  & strong { color: inherit; font-weight: inherit; }
 }
 
-:is(.md-prose .md-h1, .md-prose:where(.tiptap) h1):first-child {
-  margin-top: 0.5rem;
-}
-
-:is(.md-prose .md-h4, .md-prose:where(.tiptap) h4) {
-  margin-top: 1.5rem;
-  margin-bottom: 0.75rem;
-  scroll-margin-top: 1.5rem;
-  font-size: 1rem;
-  line-height: var(--leading-normal, 1.5);
-  font-weight: 600;
-  color: var(--ui-ink);
-}
-
-:is(.md-prose .md-h5, .md-prose:where(.tiptap) h5) {
-  margin-top: 1.25rem;
-  margin-bottom: 0.5rem;
-  scroll-margin-top: 1.5rem;
-  font-size: 1rem;
-  line-height: var(--leading-normal, 1.5);
-  font-weight: 600;
-  color: var(--ui-ink);
-}
-
-:is(.md-prose .md-h6, .md-prose:where(.tiptap) h6) {
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
-  scroll-margin-top: 1.5rem;
-  font-size: 0.875rem;
-  line-height: var(--leading-normal, 1.5);
-  font-weight: 600;
-  color: var(--ui-ink-secondary);
-}
-
-/* 编号与标题文字在同一行内排版，富文本中的加粗、链接和光标不会被拆成多个 flex 项。 */
-:is(.md-prose .md-h2, .md-prose:where(.tiptap) h2) {
-  counter-increment: md-h2;
-  counter-reset: md-h3;
-  margin-top: 2.5rem;
-  margin-bottom: 1rem;
-  scroll-margin-top: 1.5rem;
-  font-size: 1.25rem;
-  line-height: var(--leading-snug, 1.375);
-  font-weight: 600;
-  color: var(--ui-ink);
-}
-
-:is(.md-prose .md-h2, .md-prose:where(.tiptap) h2):first-child {
-  margin-top: 0.5rem;
-}
-
-:is(.md-prose .md-h2, .md-prose:where(.tiptap) h2)::before {
-  content: counter(md-h2, cjk-ideographic);
+/* 标题级别只作为视觉标签，不写入 Markdown 或复制文本，阅读和编辑按相同层级显示。 */
+.md-prose :is(.md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6)::before,
+.md-prose:where(.tiptap) :is(h1, h2, h3, h4, h5, h6)::before {
   display: inline-grid;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-right: 0.625rem;
-  vertical-align: middle;
+  min-width: 2.8em;
+  height: 2.45em;
+  margin-inline-end: 0.875rem;
+  padding-inline: 0.4em;
   place-items: center;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  border: 1px solid var(--article-tag-border);
+  border-radius: 0.5rem;
+  background: var(--article-tag);
+  /* 同色的两层浅影向右渐淡，与后面的标题保持一点呼吸空间。 */
+  box-shadow:
+    0.3em 0 0 -0.07em color-mix(in srgb, var(--article-shadow) 8%, transparent),
+    0.6em 0 0 -0.15em color-mix(in srgb, var(--article-shadow) 4%, transparent);
+  color: var(--article-tag-text);
+  font: 700 0.55em/1 var(--article-font-mono);
+  letter-spacing: 0;
+  vertical-align: middle;
+  /* 中文字形的视觉中心略高于行盒中心，按标签字号微调而不改变文本布局。 */
+  transform: translateY(-0.15em);
+  pointer-events: none;
+}
+
+:is(.md-prose .md-h1, .md-prose:where(.tiptap) h1)::before { content: "H1" / ""; }
+:is(.md-prose .md-h2, .md-prose:where(.tiptap) h2)::before { content: "H2" / ""; }
+:is(.md-prose .md-h3, .md-prose:where(.tiptap) h3)::before { content: "H3" / ""; }
+:is(.md-prose .md-h4, .md-prose:where(.tiptap) h4)::before { content: "H4" / ""; }
+:is(.md-prose .md-h5, .md-prose:where(.tiptap) h5)::before { content: "H5" / ""; }
+:is(.md-prose .md-h6, .md-prose:where(.tiptap) h6)::before { content: "H6" / ""; }
+
+/* 主章节通过字号和留白建立节奏。 */
+:is(.md-prose .md-h1, .md-prose:where(.tiptap) h1) {
+  margin-block: clamp(2.5rem, 5cqi, 3.25rem) 1.125rem;
+  font-size: clamp(1.5rem, 1.2rem + 1.2cqi, 1.875rem);
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+
+/* 小节沿用同一套标签，长标题按正文宽度自然换行。 */
+:is(.md-prose .md-h2, .md-prose:where(.tiptap) h2) {
+  margin-block: clamp(2rem, 4cqi, 2.5rem) 0.875rem;
+  font-size: clamp(1.25rem, 1.08rem + 0.7cqi, 1.5rem);
   font-weight: 700;
-  color: var(--ui-ink-secondary);
-  background-color: var(--ui-nav-active-bg, var(--ui-bar-bg));
+  line-height: 1.4;
 }
 
 :is(.md-prose .md-h3, .md-prose:where(.tiptap) h3) {
-  counter-increment: md-h3;
-  margin-top: 1.75rem;
-  margin-bottom: 0.75rem;
-  scroll-margin-top: 1.5rem;
-  font-size: 1.125rem;
-  line-height: var(--leading-normal, 1.5);
-  font-weight: 600;
-  letter-spacing: var(--tracking-normal, 0em);
-  color: var(--ui-ink);
+  margin-block: 1.875rem 0.75rem;
+  font-size: clamp(1.125rem, 1.025rem + 0.4cqi, 1.25rem);
+  font-weight: 700;
 }
 
-:is(.md-prose .md-h3, .md-prose:where(.tiptap) h3)::before {
-  content: "(" counter(md-h3, cjk-ideographic) ")";
-  display: inline-flex;
-  height: 1.5rem;
-  margin-right: 0.5rem;
-  vertical-align: middle;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  padding-inline: 0.5rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 600;
-  color: var(--ui-ink-secondary);
-  background-color: var(--ui-nav-active-bg, var(--ui-bar-bg));
+:is(.md-prose .md-h4, .md-prose:where(.tiptap) h4) {
+  margin-block: 1.625rem 0.625rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+:is(.md-prose .md-h5, .md-prose:where(.tiptap) h5) {
+  margin-block: 1.5rem 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  color: var(--article-text);
+}
+
+:is(.md-prose .md-h6, .md-prose:where(.tiptap) h6) {
+  margin-block: 1.375rem 0.5rem;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--article-muted);
 }
 
 /* 两种模式的正文段落都直属根节点。列表和引用里的段落由各自容器控制留白。 */
@@ -130,15 +150,16 @@
 
 .md-prose strong {
   font-weight: 600;
-  color: var(--ui-ink);
+  color: var(--article-heading);
 }
 
 .md-prose :is(.md-quote, blockquote) {
   margin-block: 1.25em;
-  border-inline-start: 3px solid color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border-strong));
-  padding: 0.5em 1em;
-  color: var(--ui-ink-secondary);
-  background-color: var(--ui-bar-bg);
+  border: 1px solid var(--article-border);
+  border-radius: 0.625rem;
+  padding: 0.75em 1em;
+  color: var(--article-text);
+  background-color: var(--article-surface);
 }
 
 .md-prose ul {
@@ -166,8 +187,8 @@
   font-family: var(--article-font-mono);
   font-size: 0.9em;
   line-height: 1;
-  color: color-mix(in srgb, var(--ui-accent-ink) 40%, var(--ui-ink));
-  background-color: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-article-canvas));
+  color: var(--article-heading);
+  background-color: var(--article-surface);
 }
 
 .md-prose :is(.md-pre, pre) {
@@ -177,24 +198,107 @@
   overflow-x: auto;
   tab-size: 2;
   border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--ui-ink) 12%, var(--ui-article-canvas));
-  padding: 0.875rem 1rem;
+  border: 1px solid var(--article-terminal-border);
+  padding: 0;
   font-family: var(--article-font-mono);
   font-size: 0.875rem;
   line-height: 1.5;
-  color: var(--ui-ink);
-  background-color: color-mix(in srgb, var(--ui-ink) 5%, var(--ui-article-canvas));
+  color: var(--article-terminal-ink);
+  background-color: var(--article-terminal);
 }
 
-/* Markdown 和 Tiptap 都把代码文本放在子元素里，同步外层字体与行高。 */
+/* 顶栏只是装饰，不参与复制或 Markdown 保存；横向滚动代码时仍固定在窗口左侧。 */
+.md-prose :is(.md-pre, pre)::before {
+  content: "";
+  position: sticky;
+  left: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 2.375rem;
+  border-bottom: 1px solid var(--article-terminal-border);
+  background:
+    radial-gradient(circle, #ff5f57 0 4px, transparent 4.5px) 1rem center / 10px 10px no-repeat,
+    radial-gradient(circle, #febc2e 0 4px, transparent 4.5px) 2rem center / 10px 10px no-repeat,
+    radial-gradient(circle, #28c840 0 4px, transparent 4.5px) 3rem center / 10px 10px no-repeat,
+    var(--article-terminal-bar);
+  pointer-events: none;
+}
+
+.md-prose .article-code-copy {
+  /* 保持按钮紧凑，并让横向滚动时的吸附位置跟随按钮宽度。 */
+  --copy-button-width: 4.125rem;
+  position: sticky;
+  z-index: 1;
+  left: calc(100% - var(--copy-button-width) - 0.5rem);
+  right: 0.5rem;
+  float: right;
+  display: inline-flex;
+  width: var(--copy-button-width);
+  height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: -2rem;
+  padding: 0 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  color: #c6c7ca;
+  background: transparent;
+  font: 500 0.75rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.md-prose .article-code-copy[data-state="success"] {
+  --copy-button-width: 4.75rem;
+}
+
+.md-prose .article-code-copy[data-state="error"] {
+  --copy-button-width: 5.75rem;
+}
+
+.md-prose .article-code-copy:hover,
+.md-prose .article-code-copy:focus-visible {
+  border-color: rgb(255 255 255 / 0.16);
+  color: #fff;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.md-prose .article-code-copy:focus-visible {
+  outline: 2px solid #c6c7ca;
+  outline-offset: 1px;
+}
+
+.md-prose .article-code-copy:disabled {
+  cursor: wait;
+}
+
+.md-prose .article-code-copy svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+/* Markdown 和 Tiptap 都把代码文本放在子元素里，内边距不进入可编辑文本。 */
 .md-prose pre > code {
+  display: block;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  padding: 0.875rem 1rem;
   font: inherit;
 }
 
+/* 深色代码窗使用浅色选区，亮色主题的编辑器选区也能保持可辨。 */
+.md-prose pre ::selection,
+.new-article .tiptap pre ::selection {
+  background-color: rgb(255 255 255 / 0.24);
+}
+
 .md-prose :is(.md-link, a) {
-  color: var(--ui-accent-ink);
+  color: var(--article-heading);
   text-decoration-line: underline;
-  text-decoration-color: color-mix(in oklab, var(--ui-accent) 35%, transparent);
+  text-decoration-color: var(--article-muted);
   text-underline-offset: 4px;
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -203,7 +307,7 @@
 
 @media (hover: hover) {
   .md-prose :is(.md-link, a):hover {
-    text-decoration-color: var(--ui-accent);
+    text-decoration-color: var(--article-heading);
   }
 }
 
@@ -213,5 +317,14 @@
   border-width: 0px;
   border-top-style: solid;
   border-top-width: 1px;
-  border-color: var(--ui-border);
+  border-color: var(--article-border);
 }
+
+.article-sources {
+  border-color: var(--article-border);
+  color: var(--article-text);
+}
+.article-sources ol { color: var(--article-text); }
+.article-sources :is(h2, a) { color: var(--article-heading); }
+.article-sources a { text-decoration-color: var(--article-muted); }
+.article-sources a:hover { text-decoration-color: var(--article-heading); }

@@ -7,7 +7,10 @@
       "*.css": "tailwindcss"
     },
     "i18n-ally.localesPaths": [
-      "i18n",
       "i18n/locales"
-    ]
+    ],
+    "i18n-ally.enabledFrameworks": ["vue"],
+    "i18n-ally.sourceLanguage": "zh-CN",
+    "i18n-ally.displayLanguage": "zh-CN",
+    "i18n-ally.keystyle": "nested"
   }

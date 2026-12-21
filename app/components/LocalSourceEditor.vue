@@ -1,97 +1,114 @@
 <template>
-  <div ref="origin" class="flex shrink-0 items-center">
-    <SourceModeSwitch v-if="!opened" v-bind="modeProps" @source="openEditor" />
+  <!-- 阅读时铅笔靠右，按下拉框高度留位。即使没有筛选框，切换到保存时也不会上下跳动。 -->
+  <div ref="origin" class="pointer-events-auto flex min-w-0 items-center" :class="opened ? 'w-full' : 'ml-auto min-h-9.5 shrink-0'">
+    <SourceModeSwitch v-if="!opened" v-bind="modeProps" @click="openEditor" />
   </div>
 
-  <!-- 编辑器与阅读卡片同级。宽屏左右独立滚动，窄屏由编辑器独占内容区。 -->
+  <!-- 编辑器始终占据正文的位置。跨断点时只移动工具栏，不重建文档、光标或撤销历史。 -->
   <Teleport v-if="opened" to=".blog-workspace">
-    <section
-      class="source-editor @container/source-editor flex min-h-0 min-w-0 flex-col overflow-hidden rounded-panel border border-border bg-canvas px-4 pb-4 text-ink max-[52rem]:px-3 max-[52rem]:pb-3"
-      :class="{ 'is-split': split }"
-      :aria-label="title" :aria-busy="busy" @keydown.ctrl.s.prevent="save" @keydown.meta.s.prevent="save"
-      @keydown.alt.shift.f.prevent="formatSource"
+    <main
+      class="source-editor @container/reading-rail flex min-h-0 min-w-0 flex-col gap-2 text-ink"
+      :aria-label="title" :aria-busy="busy" tabindex="-1"
     >
-      <div class="shrink-0 space-y-2 pt-5.5 pb-4 max-[52rem]:py-3">
-        <div class="flex min-h-9.5 flex-wrap items-center gap-2 text-xs text-ink-secondary @max-sm/source-editor:*:px-2">
-          <SourceModeSwitch v-bind="modeProps" class="px-0.5!" @read="closeEditor" />
+      <Teleport :to="origin" :disabled="!wide">
+        <div class="@container/source-editor flex w-full min-w-0 items-center gap-1.5 max-[23rem]:gap-1 @max-xs/reading-rail:gap-1"
+          :class="{ 'rail-actions max-[52rem]:px-3': !wide }"
+          @keydown.ctrl.s.prevent="save()" @keydown.meta.s.prevent="save()" @keydown.alt.shift.f.prevent="formatSource">
+          <SourceModeSwitch v-bind="modeProps" @click="closeEditor" />
+          <!-- 只在成功读入后更新选中项。取消切换或读盘失败时，文件名和保存目标始终一致。 -->
+          <PageFilterSelect
+            v-if="page !== 'notes'" :label="t('pageSource.switchFile')" :options="configOptions"
+            :class="{ '@max-xs/source-editor:min-w-16': page === 'sites' }"
+            :model-value="file?.locale ?? pageLocale" :disabled="busy" @update:model-value="switchFile"
+          />
+          <slot />
           <button
-            type="button" class="ui-btn ml-auto h-8 px-3 text-xs disabled:cursor-default disabled:opacity-50 @max-xs/source-editor:w-8 @max-xs/source-editor:px-0"
-            :disabled="!editor || busy || picking" aria-keyshortcuts="Alt+Shift+f"
+            v-if="page === 'notes' || page === 'friends' || page === 'sites'" type="button" :disabled="!editor || busy"
+            class="ui-btn size-9 shrink-0 px-0 disabled:cursor-default disabled:opacity-50 @max-xs/source-editor:size-8"
+            :title="t(page + '.add')" :aria-label="t(page + '.add')" @click="addEntry"
+          >
+            <Plus :size="17" aria-hidden="true" />
+          </button>
+          <button
+            type="button" class="ui-btn size-9 shrink-0 px-0 disabled:cursor-default disabled:opacity-50 @max-xs/source-editor:size-8"
+            :disabled="!editor || busy" aria-keyshortcuts="Alt+Shift+f"
+            :aria-label="t(formatting ? 'pageSource.formatting' : 'pageSource.format')" :aria-busy="formatting"
             :title="t('pageSource.format') + ' (Shift+Alt+F)'" @click="formatSource"
           >
-            <AlignLeft :size="14" aria-hidden="true" />
-            <span class="@max-xs/source-editor:sr-only">{{ t(formatting ? 'pageSource.formatting' : 'pageSource.format') }}</span>
+            <LoaderCircle v-if="formatting" :size="17" class="motion-safe:animate-spin" aria-hidden="true" />
+            <SprayCan v-else :size="17" aria-hidden="true" />
           </button>
           <button
-            type="button" class="ui-btn-primary h-8 px-3 text-xs disabled:cursor-default disabled:opacity-50"
-            :disabled="!canSave" aria-keyshortcuts="Control+s Meta+s" :title="t('pageSource.save') + ' (Ctrl+S)'" @click="save"
+            type="button" class="ui-btn-primary size-9 shrink-0 px-0 disabled:cursor-default disabled:opacity-50 @max-xs/source-editor:size-8"
+            :disabled="!canSave" aria-keyshortcuts="Control+s Meta+s"
+            :aria-label="t(saving ? 'editor.saving' : 'pageSource.save')" :aria-busy="saving"
+            :title="t('pageSource.save') + ' (Ctrl+S / ⌘S)'" @click="save()"
           >
-            <Save :size="14" aria-hidden="true" />{{ t(saving ? 'editor.saving' : 'pageSource.save') }}
+            <LoaderCircle v-if="saving" :size="17" class="motion-safe:animate-spin" aria-hidden="true" />
+            <Save v-else :size="17" aria-hidden="true" />
           </button>
         </div>
-        <!-- 分栏时接收筛选标签或友链操作。关于页的目录只在阅读模式显示，无需预留空行。 -->
-        <div v-if="split && page !== 'about'" ref="toolbarHost" class="source-toolbar-host @container/blog-content relative z-10 flex min-w-0 items-center" />
-        <!-- 选中值只跟随已成功读入的文件，翻年、取消或读取失败都不会切换保存目标。 -->
-        <NoteMonthPicker
-          v-if="page === 'notes' && file?.month" allow-create :disabled="busy" @update:opened="picking = $event"
-          :selected="file.month" :months="file.months" :drafts="draftMonths" @select="switchFile"
-        />
+      </Teleport>
+
+      <div class="rail-content flex flex-col overflow-hidden max-[52rem]:p-3"
+        @keydown.ctrl.s.prevent="save()" @keydown.meta.s.prevent="save()" @keydown.alt.shift.f.prevent="formatSource">
         <div
-          v-else-if="page !== 'notes'" ref="tabs" role="tablist" :aria-label="t('pageSource.switchFile')"
-          class="source-tabs flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-surface p-0.75"
-          @keydown="onTabKey"
+          v-if="file" role="region" :aria-label="filename"
+          class="flex min-h-0 flex-1 overflow-hidden rounded-inner border border-border bg-canvas font-mono text-sm leading-6 transition-colors focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10"
         >
-          <button
-            v-for="id in configIds" :id="'source-file-' + id" :key="id" type="button" role="tab"
-            :aria-selected="id === activeId" aria-controls="source-panel" :tabindex="id === activeId ? 0 : -1"
-            class="inline-flex h-7.5 grow shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 font-mono text-xs font-medium text-ink-secondary hover:text-ink aria-selected:bg-canvas aria-selected:font-semibold aria-selected:text-accent-ink aria-selected:shadow-sm"
-            :disabled="busy" @click="switchFile(id)"
-          >
-            {{ id }}.yaml
-            <span v-if="drafts.has(id)" class="size-1.5 rounded-full bg-amber-500" :title="t('pageSource.unsaved')">
-              <span class="sr-only">{{ t('pageSource.unsaved') }}</span>
-            </span>
+          <!-- 每次读盘独立建立撤销历史，避免跨文件撤回旧内容。 -->
+          <LazyLocalYamlEditor
+            :key="editorSession" ref="editor" :filename="filename" :initial-source="source"
+            :readonly="busy"
+            @change="updateSource"
+          />
+        </div>
+        <div v-else-if="loading" class="mb-3 grid flex-1 place-items-center rounded-inner border border-border text-sm text-ink-secondary" role="status">
+          {{ t('editor.loading') }}
+        </div>
+        <div v-if="conflict || message" role="alert" class="flex max-h-32 flex-wrap items-center gap-2 overflow-auto py-2 text-xs text-amber-700 dark:text-amber-400">
+          <div class="flex min-w-0 items-start gap-2">
+            <CircleAlert :size="16" class="shrink-0" aria-hidden="true" />
+            <span class="wrap-anywhere whitespace-pre-wrap">{{ conflict ? t('pageSource.conflict') : message }}</span>
+          </div>
+          <!-- 首次读取失败时正常重试，冲突时重新读盘仍需先确认是否放弃草稿。 -->
+          <button v-if="conflict || !file" type="button" class="ui-btn h-8 shrink-0 px-3 text-xs" :disabled="busy" @click="load(file?.locale, conflict)">
+            {{ t('editor.reload') }}
           </button>
         </div>
       </div>
 
-      <div
-        v-if="file" id="source-panel" :role="page === 'notes' ? 'region' : 'tabpanel'"
-        :aria-labelledby="page === 'notes' ? undefined : 'source-file-' + activeId" :aria-label="page === 'notes' ? filename : undefined"
-        class="flex min-h-0 flex-1 overflow-hidden rounded-inner border border-border bg-canvas font-mono text-sm leading-6 transition-colors focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10"
+      <dialog
+        ref="switchDialog" aria-labelledby="source-switch-title" aria-describedby="source-switch-help"
+        class="m-auto w-11/12 max-w-sm rounded-3xl border border-border bg-canvas p-4 text-ink shadow-xl backdrop:bg-black/30 backdrop:backdrop-blur-sm sm:p-5"
+        @cancel.prevent="decideSwitch('cancel')"
       >
-        <!-- 每次读盘独立建立撤销历史，避免跨文件撤回旧内容。 -->
-        <LazyLocalYamlEditor
-          :key="editorSession" ref="editor" :filename="filename" :initial-source="source"
-          :start-at-end="file.template" :readonly="busy || picking" :use-rail="!split"
-          @change="updateSource"
-        />
-      </div>
-      <div v-else-if="loading" class="mb-3 grid flex-1 place-items-center rounded-inner border border-border text-sm text-ink-secondary" role="status">
-        {{ t('editor.loading') }}
-      </div>
-      <div v-if="conflict || message" role="alert" class="flex max-h-32 flex-wrap items-center gap-2 overflow-auto py-2 text-xs text-amber-700 dark:text-amber-400">
-        <div class="flex min-w-0 items-start gap-2">
-          <CircleAlert :size="16" class="shrink-0" aria-hidden="true" />
-          <span class="wrap-anywhere whitespace-pre-wrap">{{ conflict ? t('pageSource.conflict') : message }}</span>
+        <h2 id="source-switch-title" class="text-base font-semibold">
+          {{ t(conflict ? 'pageSource.discard' : 'pageSource.saveChanges', { file: activeId + '.yaml' }) }}
+        </h2>
+        <p id="source-switch-help" class="mt-2 text-sm leading-relaxed text-ink-secondary">
+          {{ t(conflict ? 'pageSource.conflict' : 'pageSource.discardHint') }}
+        </p>
+        <div class="mt-5 flex flex-wrap items-center justify-end gap-2 *:px-2 sm:*:px-3">
+          <button type="button" class="ui-btn mr-auto" autofocus @click="decideSwitch('cancel')">{{ t('common.cancel') }}</button>
+          <button type="button" class="ui-btn" @click="decideSwitch('discard')">{{ t('pageSource.dontSave') }}</button>
+          <button v-if="!conflict" type="button" class="ui-btn-primary" @click="decideSwitch('save')">
+            {{ t('pageSource.saveAndSwitch') }}
+          </button>
         </div>
-        <!-- 首次读取失败时正常重试，冲突时重新读盘仍需先确认是否放弃草稿。 -->
-        <button v-if="conflict || !file" type="button" class="ui-btn h-8 shrink-0 px-3 text-xs" :disabled="busy" @click="load(activeId, conflict ? 'reload' : 'open')">
-          {{ t('editor.reload') }}
-        </button>
-      </div>
-    </section>
+      </dialog>
+    </main>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { AlignLeft, CircleAlert, Save } from 'lucide-vue-next'
-import { noteMonthPattern, type PageSource, type SourcePage } from '#shared/pageSource'
+import { CircleAlert, LoaderCircle, Plus, Save, SprayCan } from 'lucide-vue-next'
+import type { PageSource, SourcePage } from '#shared/pageSource'
+import { noteTags } from '#shared/notes'
 import { configLocales, resolveConfigLocale, type ConfigLocale } from '#shared/contentLocale'
 import type LocalYamlEditor from './LocalYamlEditor.vue'
 
-const props = defineProps<{ page: SourcePage }>()
-const selectedMonth = defineModel<string>('month')
+const props = defineProps<{ page: SourcePage, wide: boolean, filterKey?: string }>()
 const { t, locale } = useI18n()
 const router = useRouter()
 // 页面按路径缓存，淡出时旧入口还在 DOM 中。只允许当前路由的入口挂载编辑面板。
@@ -103,14 +120,10 @@ const endpoint = useRuntimeConfig().app.baseURL + 'api/local/page-source'
 const pageLocale = resolveConfigLocale(locale.value)
 if (!pageLocale) throw new Error('未知的内容语言')
 const opened = ref(false)
-const split = ref(false)
-const toolbarHost = useTemplateRef<HTMLDivElement>('toolbarHost')
-defineExpose({ toolbarHost, opened })
 const origin = useTemplateRef<HTMLElement>('origin')
-const tabs = useTemplateRef<HTMLDivElement>('tabs')
 const editor = useTemplateRef<InstanceType<typeof LocalYamlEditor>>('editor')
 const editorSession = ref(0)
-const file = shallowRef<PageSource & { locale: ConfigLocale, template: boolean }>()
+const file = shallowRef<PageSource & { locale: ConfigLocale }>()
 const source = ref('')
 const loading = ref(false)
 const saving = ref(false)
@@ -118,17 +131,22 @@ const formatting = ref(false)
 const busy = computed(() => loading.value || saving.value || formatting.value)
 const conflict = ref(false)
 const message = ref('')
-const picking = ref(false)
 const dirty = computed(() => !!file.value && source.value !== file.value.source)
-// 月份下拉框打开和切换文件期间锁定编辑、保存，避免将新输入写到旧月份。
-const canSave = computed(() => dirty.value && !busy.value && !conflict.value && !picking.value)
-const activeId = computed(() => props.page === 'notes' ? file.value?.month : file.value?.locale ?? pageLocale)
+const canSave = computed(() => dirty.value && !busy.value && !conflict.value)
+const activeId = computed(() => props.page === 'notes' ? 'notes' : file.value?.locale ?? pageLocale)
 const filename = computed(() => props.page === 'notes'
-  ? `app/content/notes/${activeId.value}.yaml`
+  ? 'app/content/notes/notes.yaml'
   : `app/content/config/${props.page}/${activeId.value}.yaml`)
-const configIds: string[] = configLocales.map(({ code }) => code)
 
-// 输入只更新当前文件的会话草稿，保存成功并刷新后才更新阅读内容。
+// 关于页的目录取自当前草稿的顶层键。只识别独占行首的配置名，输入中 YAML 暂时不完整也能定位。
+const sections = computed(() => !file.value ? [] : Array.from(source.value.matchAll(/^([a-zA-Z][\w-]*):(?=\s|$)/gm),
+  match => ({ id: String(match.index), text: match[1]! })))
+function jumpToSection(id: string) {
+  if (!busy.value) editor.value?.focusAt(Number(id))
+}
+defineExpose({ opened, sections, jumpToSection })
+
+// 输入只更新当前文件的会话草稿，阅读内容始终来自已保存的文件。
 function updateSource(value: string) {
   source.value = value
   message.value = ''
@@ -136,7 +154,7 @@ function updateSource(value: string) {
 }
 
 async function formatSource() {
-  if (!editor.value || busy.value || picking.value) return
+  if (!editor.value || busy.value) return
   // 格式化只更新当前草稿。等待 Prettier 时锁定文件切换和保存，避免覆盖并发修改。
   formatting.value = true
   message.value = ''
@@ -149,37 +167,48 @@ async function formatSource() {
   }
 }
 
-function today() {
+function addEntry() {
+  if (busy.value || !editor.value) return
+  if (props.page === 'friends' || props.page === 'sites') {
+    if (editor.value.addLink(props.page) === false) message.value = t(props.page + '.invalidItems')
+    return
+  }
+  if (props.page !== 'notes') return
+  // 点击新增时才取作者的本机时间，避免跨分钟写作或 UTC 换日造成时间偏差。
   const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const time = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  const tag = noteTags.find(tag => tag === props.filterKey) ?? noteTags[0]
+  editor.value.prependEntry(`- date: ${time}\n  tag: ${tag}\n  body: `)
 }
 
-// 每个文件独立保留草稿及读入时的版本。切换月份不会提交上一份草稿。
-type Draft = Pick<PageSource, 'month' | 'source' | 'revision'>
-const drafts = shallowReactive(new Map<string, Draft>())
-const draftMonths = computed(() => [...drafts.keys()])
+// 每个文件独立保留草稿及读入时的版本，切换时只处理当前文件。
+const drafts = shallowReactive(new Map<string, PageSource>())
+const configOptions = computed(() => configLocales.map(({ code }) => ({
+  value: code, name: code + '.yaml', shortName: code,
+  description: drafts.has(code) ? t('pageSource.unsaved') : undefined
+})))
 const modeProps = computed(() => ({
-  editing: opened.value, disabled: busy.value || !currentPage.value, unsaved: !!drafts.size,
-  sourceTitle: drafts.size ? title.value + ' · ' + t('pageSource.unsaved') : title.value
+  editing: opened.value, disabled: busy.value || !currentPage.value, unsaved: !!drafts.size
 }))
 const draftFailed = ref(false)
 
-// 沿用已有的会话键和数组格式。中文配置没有语言后缀，碎碎念跨语言共用一个月份列表。
+// 单文件草稿独立存放，不能把旧版某个月的草稿当成完整时间线覆盖保存。
 function draftKey(code: ConfigLocale) {
-  return 'ker-blog-source:' + props.page + (props.page === 'notes' || code === 'zh-CN' ? '' : ':' + code)
+  if (props.page === 'notes') return 'ker-blog-source:notes:notes.yaml'
+  return 'ker-blog-source:' + props.page + (code === 'zh-CN' ? '' : ':' + code)
 }
 
-function persistDraft() {
+function persistDraft(action: 'sync' | 'discard' = 'sync') {
   if (!file.value) return
-  const { month, revision, locale } = file.value
-  const key = month ?? locale
+  const { revision, locale } = file.value
+  const key = activeId.value
   drafts.delete(key)
-  const draft = dirty.value ? { month, revision, source: source.value } : undefined
+  const draft = action === 'sync' && dirty.value ? { revision, source: source.value } : undefined
   if (draft) drafts.set(key, draft)
   try {
-    // 配置只更新正在编辑的语言，不能把其他语言的草稿写进同一个存储键。
-    const entries = props.page === 'notes' ? [...drafts.values()] : draft ? [draft] : []
-    if (entries.length) sessionStorage.setItem(draftKey(locale), JSON.stringify(entries))
+    // 每个文件仅维护自己的草稿，沿用已有配置草稿的数组格式。
+    if (draft) sessionStorage.setItem(draftKey(locale), JSON.stringify([draft]))
     else sessionStorage.removeItem(draftKey(locale))
     draftFailed.value = false
   } catch {
@@ -194,169 +223,123 @@ function restoreDrafts() {
   for (const { code } of configLocales) {
     try {
       const raw = sessionStorage.getItem(draftKey(code))
-      for (const draft of raw ? JSON.parse(raw) as Draft[] : []) {
-        if (typeof draft?.source !== 'string') continue
-        if (props.page === 'notes') {
-          if (draft.month && noteMonthPattern.test(draft.month)) drafts.set(draft.month, draft)
-        } else if (!draft.month) drafts.set(code, draft)
+      const [draft] = raw ? JSON.parse(raw) as PageSource[] : []
+      if (typeof draft?.source === 'string' && typeof draft.revision === 'string') {
+        drafts.set(props.page === 'notes' ? 'notes' : code, draft)
       }
     } catch { /* 单份草稿损坏不影响读取其他语言或磁盘原文。 */ }
     if (props.page === 'notes') break
   }
 }
 
-// 按工作区实际宽度判断能否并排，侧栏折叠时也会触发。观察外框可避免分栏本身反复改变断点。
-watch(opened, (active, _, onCleanup) => {
-  const workspace = origin.value?.closest<HTMLElement>('.blog-workspace')
-  if (!active || !workspace) return
-  const syncWidth = () => {
-    // 与文库一致，扣除外置滚动条后至少给两张卡片留出 56rem。
-    split.value = workspace.clientWidth >= 59 * parseFloat(getComputedStyle(document.documentElement).fontSize)
-  }
-  syncWidth()
-  const observer = new ResizeObserver(syncWidth)
-  observer.observe(workspace)
-  onCleanup(() => observer.disconnect())
-})
-
 function openEditor() {
   if (!currentPage.value || !removeGuard) return
   opened.value = true
-  void load(selectedMonth.value || undefined)
+  void load()
 }
 
-function switchFile(id: string) {
-  if (id !== activeId.value || !file.value || file.value.revision === null) void load(id, 'select')
-  else nextTick(() => editor.value?.focus())
+type SwitchChoice = 'cancel' | 'discard' | 'save'
+const switchDialog = useTemplateRef<HTMLDialogElement>('switchDialog')
+let resolveSwitch: ((choice: SwitchChoice) => void) | undefined
+
+function decideSwitch(choice: SwitchChoice) {
+  switchDialog.value?.close()
+  resolveSwitch?.(choice)
+  resolveSwitch = undefined
 }
 
-async function onTabKey(event: KeyboardEvent) {
-  const names = configIds
-  const index = names.indexOf(activeId.value ?? '')
-  const positions: Record<string, number> = {
-    ArrowRight: (index + 1) % names.length, ArrowLeft: (index + names.length - 1) % names.length,
-    Home: 0, End: names.length - 1
-  }
-  const next = positions[event.key]
-  if (next === undefined) return
-  event.preventDefault()
-  if (next !== index) await load(names[next])
-  tabs.value?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
+// 配置语言、阅读模式和站内导航共用同一次决策。只有明确选择放弃才能清除未保存的草稿。
+async function confirmSwitch() {
+  if (busy.value || resolveSwitch) return 'cancel'
+  if (!dirty.value) return 'continue'
+  const dialog = switchDialog.value
+  if (!dialog) return 'cancel'
+  const choice = await new Promise<SwitchChoice>((resolve) => {
+    resolveSwitch = resolve
+    dialog.showModal()
+  })
+  if (choice !== 'save') return choice
+  return await save(false) && !dirty.value ? 'continue' : 'cancel'
 }
 
-async function load(id?: string, action: 'open' | 'select' | 'reload' = 'open') {
-  const reload = action === 'reload'
-  if (busy.value || (reload && dirty.value && !window.confirm(t('editor.discardReload')))) return
-  if (!reload && dirty.value && draftFailed.value) return
+function switchFile(id: ConfigLocale) {
+  if (id === activeId.value) return nextTick(() => editor.value?.focus())
+  return load(id)
+}
+
+async function load(targetLocale: ConfigLocale = pageLocale!, reload = false) {
+  const decision = await confirmSwitch()
+  if (decision === 'cancel') return
   loading.value = true
   message.value = ''
-  let creating = false
   try {
-    // 配置默认打开页面语言，碎碎念恢复上次编辑的月份。切换时重新核对磁盘版本。
-    const notes = props.page === 'notes'
-    const targetLocale = notes || id === undefined ? pageLocale : resolveConfigLocale(id)
-    if (!targetLocale) throw new Error('未知的内容语言')
-    const key = notes ? id : targetLocale
-    const draft = reload ? undefined : key ? drafts.get(key) : [...drafts.values()].at(-1)
+    // 碎碎念的语言只用于校验提示，中英文入口读写同一份内容和草稿。
+    const key = props.page === 'notes' ? 'notes' : targetLocale
+    const draft = reload ? undefined : drafts.get(key)
     const next = await $fetch<PageSource>(endpoint, {
-      method: 'POST', body: { page: props.page, month: notes ? id ?? draft?.month : undefined, locale: targetLocale }, timeout: 10000
+      method: 'POST', body: { page: props.page, locale: targetLocale }, timeout: 10000
     })
     if (!opened.value) return
-    // 仅主动选择缺失月份时创建合法空列表。恢复草稿、首次打开或冲突重读都不隐式写盘。
-    // 已有版本的草稿若遇到文件被外部删除，仍走冲突提示，不能静默重建。
-    if (notes && action === 'select' && next.month && next.revision === null && !draft?.revision) {
-      creating = true
-      next.source = '[]\n'
-      const result = await $fetch<{ revision: string }>(endpoint, {
-        method: 'PUT', retry: 0, timeout: 10000,
-        body: { page: 'notes', month: next.month, locale: targetLocale, revision: null, source: next.source }
-      })
-      if (!opened.value) return
-      next.revision = result.revision
-      next.months.push(next.month)
-    }
-    // 空列表在编辑器中显示可直接输入的模板，未填写的占位内容不参与构建和阅读统计。
-    const template = notes && (next.revision === null || next.source.trim() === '[]')
-    if (template) {
-      const date = today()
-      next.month ??= date.slice(0, 7)
-      next.source = `- date: ${date.startsWith(next.month) ? date : next.month + '-01'}\n  tag: 随想\n  body: `
-    }
-    // 发生冲突时草稿仍绑定编辑开始时的版本，反复刷新也不能以新版本号覆盖外部修改。
-    conflict.value = !creating && !!draft && draft.source !== next.source && draft.revision !== next.revision
-    file.value = { ...next, template, locale: targetLocale, revision: draft && conflict.value ? draft.revision : next.revision }
-    // 成功打开后再同步筛选。取消选择、读取失败或创建失败时，左右两栏都保持原月份。
-    if (notes && next.month) selectedMonth.value = next.month
-    picking.value = false
+    // 读取成功后才放弃旧草稿，失败时保留原文和保存目标。
+    if (decision === 'discard') persistDraft('discard')
+    // 发生冲突时草稿仍绑定编辑开始时的版本，不能用新版本号覆盖外部修改。
+    conflict.value = !!draft && draft.source !== next.source && draft.revision !== next.revision
+    file.value = { ...next, locale: targetLocale, revision: draft && conflict.value ? draft.revision : next.revision }
     source.value = draft?.source ?? next.source
     editorSession.value++
     persistDraft()
   } catch {
-    // 读盘或创建失败时保留当前文本和文件标识，重选月份会重新读盘，避免覆盖并发创建的内容。
-    message.value = t(creating ? 'pageSource.createMonthError' : 'pageSource.loadError')
+    message.value = t('pageSource.loadError')
   } finally { loading.value = false }
-  await nextTick()
-  tabs.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-function focusSourceMode() {
-  origin.value?.querySelector<HTMLButtonElement>('button:last-of-type')?.focus({ preventScroll: true })
-}
-
-function closeEditor() {
-  if (busy.value) return false
-  if (drafts.size && !window.confirm(t(draftFailed.value ? 'pageSource.discard' : 'pageSource.leave'))) return false
+async function closeEditor() {
+  const decision = await confirmSwitch()
+  if (decision === 'cancel') return false
+  if (decision === 'discard') persistDraft('discard')
   opened.value = false
   file.value = undefined
   conflict.value = false
-  picking.value = false
-  nextTick(focusSourceMode)
+  // 返回后等编辑入口重新挂载，再恢复键盘焦点，保留原来的阅读位置。
+  nextTick(() => origin.value?.querySelector('button')?.focus({ preventScroll: true }))
   return true
 }
 
-// 保存会整页刷新。只在本标签页传递一次刚保存的月份，之后正常进入阅读页仍默认展示全部。
-const savedMonthKey = 'ker-blog-source:notes:saved-month'
-onMounted(() => {
-  if (props.page !== 'notes') return
-  try {
-    const month = sessionStorage.getItem(savedMonthKey)
-    sessionStorage.removeItem(savedMonthKey)
-    if (month && noteMonthPattern.test(month)) selectedMonth.value = month
-  } catch { /* 浏览器禁用会话存储时仍可正常阅读和切换月份。 */ }
-})
-
-let pendingSave: Promise<void> | undefined
-const waitForSave = () => pendingSave
-function save() {
-  if (!file.value || !canSave.value) return
+let pendingSave: Promise<boolean> | undefined
+const waitForSave = async () => { await pendingSave }
+function save(refresh = true) {
+  if (!file.value || !canSave.value) return false
   if (draftFailed.value && drafts.size > 1) {
     message.value = t('editor.draftUnavailable')
-    return
+    return false
   }
   saving.value = true
   message.value = ''
-  const { month, revision, locale } = file.value
-  pendingSave = $fetch(endpoint, {
-    method: 'PUT', retry: 0,
-    body: { page: props.page, month, revision, source: source.value, locale }
-  }).then(() => {
-    // 只清除当前文件的草稿。刷新阅读页后，其他语言或月份仍可从源代码入口继续编辑。
-    file.value = { ...file.value!, source: source.value }
+  const { revision, locale } = file.value
+  const text = source.value
+  pendingSave = $fetch<{ revision: string }>(endpoint, {
+    method: 'PUT', retry: 0, timeout: 10000,
+    body: { page: props.page, revision, source: text, locale }
+  }).then((result) => {
+    if (!file.value) return false
+    // 更新保存基线和版本。即使下一份文件加载失败，也能在原文件上继续保存。
+    file.value = { ...file.value, revision: result.revision, source: text }
     persistDraft()
-    if (month) {
-      try { sessionStorage.setItem(savedMonthKey, month) }
-      catch { /* 文件已经写入，筛选状态无法保留不影响保存结果。 */ }
-    }
+    // 弹窗保存后由原操作继续切换，刷新会打断导航并丢失用户刚选择的目标。
+    if (!refresh) return true
     window.location.reload()
+    return true
   }).catch((error: { status?: number, data?: { message?: string } }) => {
     conflict.value = error.status === 409
     message.value = error.status === 422
       ? [t('pageSource.invalid'), error.data?.message].filter(Boolean).join('\n')
       : t('editor.error')
+    return false
   }).finally(() => {
     saving.value = false
     pendingSave = undefined
   })
+  return pendingSave
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
@@ -374,6 +357,7 @@ function activateEditor() {
 }
 function deactivateEditor() {
   if (!removeGuard) return
+  if (resolveSwitch) decideSwitch('cancel')
   // 导航守卫放行后到旧页面停用前仍可能收到点击，避免残留的 Teleport 覆盖新页面。
   opened.value = false
   file.value = undefined
@@ -389,30 +373,13 @@ onBeforeUnmount(deactivateEditor)
 </script>
 
 <style>
-/* 同一网格内为右侧编辑卡留出宽度，阅读区继续用自身的容器查询、吸顶栏和滚动位置。 */
-.blog-workspace:has(> .source-editor.is-split) > .blog-sheet {
-  margin-inline-end: calc(var(--source-width) + 0.5rem);
-}
 .source-editor {
   grid-area: 2 / 1;
-  box-shadow: var(--ui-shadow-sheet);
   --ui-scrollbar-thumb: var(--ui-scrollbar-thumb-border);
   --ui-scrollbar-thumb-hover: var(--ui-scrollbar-thumb-grip);
 }
-.source-editor.is-split {
-  width: var(--source-width);
-  justify-self: end;
-}
-/* 筛选与文件标签共用右栏宽度，分类名过长时仍允许沿横向滚动。 */
-.source-toolbar-host .page-filter-tabs {
-  width: 100%;
-  box-shadow: none;
-}
-.source-toolbar-host .page-filter-tabs > [role="tab"] {
-  flex-grow: 1;
-  justify-content: center;
-}
-.blog-workspace:has(> .source-editor:not(.is-split)) > .blog-sheet {
+/* 隐藏阅读内容但保留卡片尺寸和滚动位置，返回阅读时不需要重新加载列表。 */
+.blog-workspace:has(> .source-editor) > .blog-sheet {
   visibility: hidden;
 }
 @media (width < 52rem) {
@@ -423,11 +390,5 @@ onBeforeUnmount(deactivateEditor)
   html:has(.source-editor) {
     overflow-y: hidden;
   }
-}
-.source-tabs {
-  scrollbar-width: thin;
-}
-.source-tabs button:focus-visible {
-  outline-offset: -2px;
 }
 </style>

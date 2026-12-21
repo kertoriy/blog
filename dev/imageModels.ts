@@ -1,7 +1,7 @@
-import { modelIdPattern } from '../shared/articleAssistant'
+import { coverModelPattern } from '../shared/articleCover'
 
 // 只访问本机配置的提供商，不接受浏览器指定的地址，也不向它返回凭据、上游错误或其他模型元数据。
-export async function assistantModels(provider?: { base: string, key?: string }) {
+export async function imageModels(provider?: { base: string, key?: string }) {
   if (!provider) return { models: [] }
   try {
     const response = await fetch(provider.base + '/models', {
@@ -17,7 +17,7 @@ export async function assistantModels(provider?: { base: string, key?: string })
     if (Array.isArray(data)) {
       for (const item of data) {
         const id = item?.id
-        if (typeof id === 'string' && id && modelIdPattern.test(id)) models.add(id)
+        if (typeof id === 'string' && id && coverModelPattern.test(id)) models.add(id)
       }
     }
     return { models: [...models] }

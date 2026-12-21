@@ -1,46 +1,50 @@
 <template>
   <div ref="aboutPageRef" class="about-page relative isolate flex w-full flex-col">
     <!-- 目录随工作区宽度切换形态，编辑器只挂载一次，缩放窗口时保留草稿与光标。 -->
-    <ReadingRail v-slot="{ wide }" :label="t('about.toc')" overlay>
-      <div :class="wide ? 'flex h-full min-h-0 flex-col gap-4' : 'page-filter-toolbar relative flex items-center justify-between gap-2 px-5 pt-5.5 max-[52rem]:px-3 max-[52rem]:pt-3.5'">
-        <div v-if="!wide" ref="tocWrapRef" class="flex min-w-0">
-          <button
-            type="button"
-            class="about-toc-trigger ui-floating-btn min-w-0 shrink gap-2 px-3.5"
-            :class="{ 'is-open': tocOpen }"
-            :aria-expanded="tocOpen"
-            aria-controls="about-toc-menu"
-            @click="tocOpen = !tocOpen"
-          >
-            <ListTree :size="15" class="shrink-0 text-accent-ink" aria-hidden="true" />
-            <span>{{ t('common.toc') }}</span>
-            <span class="h-3 w-px shrink-0 bg-border-strong/75" aria-hidden="true" />
-            <span class="truncate font-semibold text-ink">{{ activeChapter.text }}</span>
-          </button>
-          <Transition name="about-toc-fade">
-            <nav
-              v-if="tocOpen"
-              id="about-toc-menu"
-              class="pointer-events-auto absolute top-full left-5 z-40 mt-2 w-60 max-w-[calc(100%_-_2.5rem)] max-h-[min(30rem,calc(100dvh_-_8rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md max-[52rem]:left-3"
-              :aria-label="t('about.jump')"
+    <ReadingRail :label="t('about.toc')" overlay>
+      <template #actions="{ wide }">
+        <div v-if="!wide || canEditSource" :class="wide ? 'flex items-center' : 'page-filter-toolbar relative flex items-center justify-between gap-2 px-5 pt-5.5 max-[52rem]:px-3 max-[52rem]:pt-3.5'">
+          <div v-if="!wide" ref="tocWrapRef" class="flex min-w-0">
+            <button
+              type="button"
+              class="about-toc-trigger ui-floating-btn min-w-0 shrink gap-2 px-3.5"
+              :class="{ 'is-open': tocOpen }"
+              :aria-expanded="tocOpen"
+              aria-controls="about-toc-menu"
+              @click="tocOpen = !tocOpen"
             >
-              <TocList :items="aboutChapters" :active-id="activeChapterId" :expanded-id="activeChapterId" @select="jumpToChapter" />
-            </nav>
-          </Transition>
+              <ListTree :size="15" class="shrink-0 text-accent-ink" aria-hidden="true" />
+              <span>{{ t('common.toc') }}</span>
+              <span class="h-3 w-px shrink-0 bg-border-strong/75" aria-hidden="true" />
+              <span class="truncate font-semibold text-ink">{{ activeChapter.text }}</span>
+            </button>
+            <Transition name="about-toc-fade">
+              <nav
+                v-if="tocOpen"
+                id="about-toc-menu"
+                ref="tocMenu"
+                class="pointer-events-auto absolute top-full left-5 z-40 mt-2 w-60 max-w-[calc(100%_-_2.5rem)] max-h-[min(30rem,calc(100dvh_-_8rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md max-[52rem]:left-3"
+                :aria-label="t('about.jump')"
+              >
+                <TocList class="toc-connected" :items="aboutChapters" :active-id="activeChapterId" @select="jumpToChapter" />
+              </nav>
+            </Transition>
+          </div>
+          <DevOnly>
+            <LocalSourceEditor v-if="canEditSource" ref="sourceEditor" page="about" :wide="wide" />
+          </DevOnly>
         </div>
-        <DevOnly>
-          <LocalSourceEditor v-if="canEditSource" page="about" />
-        </DevOnly>
-        <nav v-if="wide" class="flex min-h-0 flex-col rounded-2xl border border-border bg-(--ui-bar-bg) px-2 py-4" :aria-label="t('about.jump')">
-          <div class="mb-3 flex shrink-0 items-center gap-2 px-2 text-sm font-semibold text-ink">
-            <ListTree :size="16" class="text-accent-ink" aria-hidden="true" />
-            {{ t('about.toc') }}
-          </div>
-          <div ref="chapterList" class="min-h-0 overflow-y-auto overscroll-contain">
-            <TocList :items="aboutChapters" :active-id="activeChapterId" :expanded-id="activeChapterId" highlight="text" @select="jumpToChapter" />
-          </div>
-        </nav>
-      </div>
+      </template>
+      <nav class="flex min-h-0 flex-col rounded-2xl border border-border bg-(--ui-bar-bg) px-2 py-4" :aria-label="t('about.jump')">
+        <div class="mb-3 flex shrink-0 items-center gap-2 px-2 text-sm font-semibold text-ink">
+          <ListTree :size="16" class="text-accent-ink" aria-hidden="true" />
+          {{ t('about.toc') }}
+        </div>
+        <div ref="chapterList" class="min-h-0 overflow-y-auto overscroll-contain">
+          <TocList v-if="sourceEditor?.opened" :items="sourceEditor.sections" highlight="text" @select="sourceEditor.jumpToSection" />
+          <TocList v-else class="toc-connected" :items="aboutChapters" :active-id="activeChapterId" highlight="text" @select="jumpToChapter" />
+        </div>
+      </nav>
     </ReadingRail>
 
     <!-- Scene 0：关于页沉浸开场（去背景图，自上而下居中对称排布） -->
@@ -452,7 +456,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import type { TocEntry } from '~/utils/toc'
+import type LocalSourceEditor from '~/components/LocalSourceEditor.vue'
 import {
   ArrowUpRight,
   Check,
@@ -478,32 +482,28 @@ import { resolveSiteHeroImage } from '~/utils/content'
 
 const { t } = useI18n()
 const canEditSource = useLocalArticleAccess()
-// 正文和目录始终读取当前站点语言的已保存配置，切换源码文件仅影响编辑器。
+const sourceEditor = useTemplateRef<InstanceType<typeof LocalSourceEditor>>('sourceEditor')
+// 阅读目录跟随站点语言，源码目录只索引编辑器中正在修改的文件。
 const { siteConfig, siteGitHubLink, about } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
 
 const aboutPageRef = ref<HTMLElement | null>(null)
 const tocWrapRef = ref<HTMLElement | null>(null)
+const tocMenu = useTemplateRef<HTMLElement>('tocMenu')
 const chapterList = useTemplateRef<HTMLElement>('chapterList')
 const tocOpen = ref(false)
 const activeChapterId = ref('about-intro')
+const activeDeviceId = ref(about.value.devices[0]?.id ?? '')
 
-// 子目录引用页面已有的卡片。目录与卡片使用当前语言的配置和排列顺序。
-function cardEntries(prefix: string, items: readonly { name: string }[]): TocEntry[] {
-  return items.map((item, index) => ({ id: `about-${prefix}-${index + 1}`, text: item.name }))
-}
-
+// 桌面和手机共用章节标题，卡片内容和轮播选择只在正文中展示。
 const aboutChapters = computed(() => [
   { id: 'about-intro', text: t('about.profile') },
-  {
-    id: 'about-devices', text: about.value.sections.devices.title,
-    children: about.value.devices.map(item => ({ id: `about-device-${item.id}`, text: item.shortName || item.name }))
-  },
-  { id: 'about-tech', text: about.value.sections.techs.title, children: cardEntries('tech', about.value.techs) },
-  { id: 'about-tools', text: about.value.sections.tools.title, children: cardEntries('tool', about.value.tools) },
-  { id: 'about-models', text: about.value.sections.models.title, children: cardEntries('model', about.value.models) },
-  { id: 'about-games', text: about.value.sections.games.title, children: cardEntries('game', about.value.games) },
+  { id: 'about-devices', text: about.value.sections.devices.title },
+  { id: 'about-tech', text: about.value.sections.techs.title },
+  { id: 'about-tools', text: about.value.sections.tools.title },
+  { id: 'about-models', text: about.value.sections.models.title },
+  { id: 'about-games', text: about.value.sections.games.title },
   { id: 'about-personality', text: t('about.personality', { type: about.value.personality.mbti }) },
   { id: 'about-future', text: about.value.futureStatus.badge || t('about.future') },
   { id: 'about-social', text: about.value.sections.socials.title }
@@ -513,10 +513,15 @@ const activeChapter = computed(() =>
   aboutChapters.value.find(item => item.id === activeChapterId.value) ?? aboutChapters.value[0]!
 )
 
-// 等子目录展开后再校正右栏滚动位置。只移动目录，避免打断正文正在进行的平滑跳转。
-watch([chapterList, activeChapterId], ([list]) => {
+// 矮窗口下只在当前章节越界时滚动目录，避免打断正文的平滑跳转。
+watch([chapterList, tocMenu, activeChapterId, () => sourceEditor.value?.opened], ([rail, menu, , editing]) => {
+  if (rail) tocOpen.value = false
+  const list = rail ?? menu
   if (!list) return
-  tocOpen.value = false
+  if (editing) {
+    list.scrollTop = 0
+    return
+  }
   const row = list.querySelector('[aria-current="location"]')?.getBoundingClientRect()
   if (!row) return
   const bounds = list.getBoundingClientRect()
@@ -526,7 +531,6 @@ watch([chapterList, activeChapterId], ([list]) => {
 
 const copiedSocial = ref<string | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | undefined
-let sectionObserver: IntersectionObserver | undefined
 
 const deviceIconMap: Record<string, Component> = {
   laptop: Laptop,
@@ -539,8 +543,6 @@ const deviceIconMap: Record<string, Component> = {
   headphones: Headphones,
   smartphone: Smartphone
 }
-
-const activeDeviceId = ref(about.value.devices[0]?.id ?? '')
 
 // 切换站点语言后，原来的设备热点失效时切到新列表的第一项。
 watch(() => about.value.devices, devices => {
@@ -577,20 +579,14 @@ function resolveAsset(path: string) {
   return /^https?:\/\//.test(path) ? path : `${baseURL}${path.replace(/^\//, '')}`
 }
 
-async function jumpToChapter(id: string) {
+function jumpToChapter(id: string) {
   tocOpen.value = false
-  const target = document.getElementById(id)
-  const chapter = target?.closest<HTMLElement>('.about-scene')
-  if (!target || !chapter) return
-  activeChapterId.value = chapter.id
-  // 设备卡片共用一个展示区域，须先切换轮播，再定位到可见的卡片。
-  if (target.dataset.deviceId) {
-    selectDevice(target.dataset.deviceId)
-    await nextTick()
-  }
-  target.scrollIntoView({
+  const chapter = document.getElementById(id)
+  if (!chapter) return
+  activeChapterId.value = id
+  chapter.scrollIntoView({
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    block: target === chapter ? 'start' : 'center'
+    block: 'start'
   })
 }
 
@@ -623,32 +619,26 @@ async function copySocialValue(key: string, value: string) {
   }
 }
 
+// 只观察进入视口中部的章节，滚过同一章节内的多排卡片时保持标题高亮。
+watch(aboutPageRef, (page, _, onCleanup) => {
+  if (!page || !('IntersectionObserver' in window)) return
+  const observer = new IntersectionObserver((entries) => {
+    const chapter = entries.find(entry => entry.isIntersecting)
+    if (chapter) activeChapterId.value = chapter.target.id
+  }, { rootMargin: '-45% 0px -45% 0px' })
+  page.querySelectorAll('.about-scene[id]').forEach(el => observer.observe(el))
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
 onMounted(() => {
   document.addEventListener('click', handleDocumentClick)
   window.addEventListener('keydown', handleKeydown)
-
-  const pageEl = aboutPageRef.value
-  if (pageEl && 'IntersectionObserver' in window) {
-    // 观察视口中部的阅读位置，移动端的长章节也能成为当前章节。
-    sectionObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.target.id) {
-            activeChapterId.value = entry.target.id
-          }
-        }
-      },
-      { rootMargin: '-40% 0px -50% 0px' }
-    )
-    pageEl.querySelectorAll<HTMLElement>('.about-scene[id]').forEach(sec => sectionObserver?.observe(sec))
-  }
 })
 
 onDeactivated(() => { tocOpen.value = false })
 
 onBeforeUnmount(() => {
   clearTimeout(copyTimer)
-  sectionObserver?.disconnect()
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('keydown', handleKeydown)
 })

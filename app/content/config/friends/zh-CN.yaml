@@ -1,1 +1,3 @@
-items: []
+# 点击工具栏的「＋」新增友链。填好名称 name 和网址 url 后，友链才会显示。
+# 选填：简介 desc、头像 avatar、分组 group、标签 tag。
+items:

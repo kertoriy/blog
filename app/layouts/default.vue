@@ -13,7 +13,7 @@
     </aside>
 
     <!-- 右侧 2×2 卡片网格：Header + 回到顶部按钮 / Content + 外置 1:1 自定义滚动条 -->
-    <div class="blog-workspace gap-1 min-w-0">
+    <div class="blog-workspace gap-1 min-w-0" :style="{ '--source-width': pageRailWidth }">
       <header class="blog-topbar flex items-center justify-between gap-3 min-w-0">
         <div class="blog-topbar-left flex items-center gap-2 min-w-0">
           <button
@@ -175,8 +175,9 @@
 
 <script setup lang="ts">
 import { ArrowUp, Gauge, Languages, MemoryStick, PanelLeftOpen } from 'lucide-vue-next'
+import { usePageRailWidth } from '~/composables/usePageRailWidth'
 import { articles } from '~/utils/articles'
-import { sheetScrollKey } from '~/utils/sheetScroll'
+import { sheetPagePath, sheetScrollKey } from '~/utils/sheetScroll'
 
 const routeBaseName = useRouteBaseName()
 const { t, locales, locale } = useI18n()
@@ -189,6 +190,7 @@ const nextLocale = computed(() => {
 })
 const { siteConfig } = useBlogContent()
 const route = useRoute()
+const { width: pageRailWidth } = usePageRailWidth()
 // 手机阅读时缩短面包屑，为文章标题留出空间。
 const readingSlug = computed(() => routeBaseName(route) === 'library-slug' ? String(route.params.slug) : '')
 const router = useRouter()
@@ -222,8 +224,9 @@ let dragStartScrollTop = 0
 let dragMaxThumbY = 1
 let dragMaxScroll = 0
 
+// 归档是文库内的展示方式，切换时面包屑不增加层级。
 const pageTitleKeys: Record<string, string> = {
-  index: 'nav.home', library: 'nav.library', notes: 'nav.notes', archive: 'nav.archive',
+  index: 'nav.home', library: 'nav.library', archive: 'nav.library', notes: 'nav.notes',
   sites: 'nav.sites', friends: 'nav.friends', about: 'nav.about',
   'library-new': 'library.newArticle', 'library-edit-slug': 'editor.editArticle'
 }
@@ -277,7 +280,7 @@ provide(sheetScrollKey, (viewport, content) => {
     viewport.removeEventListener('scroll', syncScrollbar)
     resizeObserver?.unobserve(viewport)
     resizeObserver?.unobserve(content)
-    // 切换月份或缓存页时，旧实例的清理不能解除新编辑器的绑定。
+    // 切换文件或缓存页时，旧实例的清理不能解除新编辑器的绑定。
     if (innerScroller !== viewport) return
     innerScroller = null
     isDragging.value = false
@@ -429,7 +432,7 @@ function finishContentLoading() {
   }, remaining)
 }
 
-watch([() => route.path, () => route.params.slug], async ([, slug], [, previousSlug]) => {
+watch([() => sheetPagePath(route), () => route.params.slug], async ([, slug], [, previousSlug]) => {
   closeMenu()
   // 同一篇文章切换读写模式时保留位置。其余页面立即回顶，停止上一页的平滑滚动。
   if (!slug || slug !== previousSlug || route.hash) sheet.value?.scrollTo({ top: 0, behavior: 'instant' })
@@ -448,11 +451,10 @@ onMounted(() => {
     finishContentLoading()
   })
 
-  // 每次站内路由切换均可靠触发内容区局部转圈加载（兼容 keepalive 缓存页）
+  // 同一文库内切换卡片与归档只更新列表与统计，避免加载遮罩闪过搜索框。
   removeBeforeEach = router.beforeEach((to, from) => {
-    if (to.path !== from.path) {
-      startContentLoading()
-    }
+    if (sheetPagePath(to) === sheetPagePath(from)) return
+    startContentLoading()
   })
   removeAfterEach = router.afterEach(() => {
     finishContentLoading()

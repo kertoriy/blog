@@ -3,7 +3,7 @@ import { getArticleBySlug, resolveArticleCover } from '~/utils/articles'
 import { resolveSiteHeroImage } from '~/utils/content'
 
 const collectionDescriptions = {
-  library: '浏览通过 Markdown 发布的全部文章、分类与标签索引。',
+  library: '浏览通过 Markdown 发布的全部文章与标签索引。',
   archive: '按年份时间线快速浏览全部 Markdown 文章。',
   notes: '居中轻盈排布的日常碎碎念与随手想法。',
   sites: '个人高频使用的 AI、开发与设计资源导航。',
@@ -66,13 +66,13 @@ export function useBlogSeo(canonicalUrl: () => string | undefined) {
       '@type': 'Person', '@id': new URL('about#author', root).href, name: site.brand, url: pageUrl('/about')
     }
     const crumbs = [{ name: site.name, item: pageUrl('/') }]
-    if (article) crumbs.push({ name: t('nav.library'), item: pageUrl('/library') })
+    if (article || page === 'archive') crumbs.push({ name: t('nav.library'), item: pageUrl('/library') })
     if (!home) crumbs.push({ name: label, item: url })
 
     const posting = article && {
       '@type': 'BlogPosting', '@id': url + '#article', url, headline: article.title,
       description: article.summary || undefined, image, datePublished: date, inLanguage: article.lang,
-      articleSection: article.category, keywords: article.tags, author: { '@id': author['@id'] },
+      keywords: article.tags, author: { '@id': author['@id'] },
       citation: article.sources.length ? article.sources.map(({ title, url }) => ({ '@type': 'CreativeWork', name: title, url })) : undefined,
       mainEntityOfPage: { '@id': url }
     }
@@ -107,7 +107,7 @@ export function useBlogSeo(canonicalUrl: () => string | undefined) {
         { name: 'twitter:image:alt', content: label },
         ...(article ? [
           { name: 'author', content: site.brand },
-          { property: 'article:section', content: article.category },
+          ...article.tags.map(tag => ({ property: 'article:tag', content: tag })),
           ...(date ? [{ property: 'article:published_time', content: date }] : [])
         ] : [])
       ],

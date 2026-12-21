@@ -4,23 +4,20 @@
  * 所有可维护数据都以文件形式存放在 `app/content/` 下，组件与页面只读取这里导出的结果：
  * - 文章正文：`app/content/articles/*.md`（由 `~/utils/articles` 解析）
  * - 站点、常用网站、友链与关于页：`app/content/config/<页面>/<语言>.yaml`
- * - 碎碎念：`app/content/notes/YYYY-MM.yaml`（按月归档）
+ * - 碎碎念：`app/content/notes/notes.yaml`（按记录时间排序）
  *
  * 日常维护只需编辑上述数据文件，无需改动组件代码。
  */
 
+import { shallowReactive } from 'vue'
 import { parse } from 'yaml'
+import { configFiles, noteItems } from './pageFiles'
 import type { CoverDomains } from '#shared/articleCover'
 import type { ConfigLocale } from '#shared/contentLocale'
-import type { NoteItem } from '#shared/notes'
-
-const configFiles = import.meta.glob<string>('../content/config/*/*.yaml', {
-  eager: true, query: '?raw', import: 'default'
-})
 
 // 页面配置必须是 YAML 映射；解析失败时报告文件名，方便定位配置错误。
-function readConfig(filename: string): Record<string, unknown> {
-  const raw = configFiles['../content/config/' + filename]
+function readConfig(files: typeof configFiles, filename: string): Record<string, unknown> {
+  const raw = files['../content/config/' + filename]
   if (raw === undefined) throw new Error(`[内容配置] 缺少 ${filename}`)
   try {
     const data: unknown = parse(raw)
@@ -32,12 +29,6 @@ function readConfig(filename: string): Record<string, unknown> {
   catch (error) {
     throw new Error(`[内容配置] ${filename} 解析失败：${error instanceof Error ? error.message : String(error)}`)
   }
-}
-
-function contentItems<T>(filename: string): T[] {
-  const data = readConfig(filename)
-  if (!Array.isArray(data.items)) throw new Error(`[内容配置] ${filename} 的 items 必须是列表`)
-  return data.items as T[]
 }
 
 /* -------------------------------------------------------------------------- */
@@ -121,21 +112,30 @@ export interface FriendItem {
   tag: string
 }
 
+function linkText(value: unknown) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+// 两类链接都允许保存空模板。只在读取时过滤未填完的条目，确保卡片、分类筛选与侧栏计数一致。
+function readLinks(files: typeof configFiles, filename: string, nameKey: 'title' | 'name') {
+  const { items } = readConfig(files, filename)
+  if (items === null) return [] // 删掉最后一条，留下单独的 items: 也是空配置。
+  if (!Array.isArray(items)) throw new Error(`[内容配置] ${filename} 的 items 必须是列表`)
+  return items.flatMap((item: Record<string, unknown>) => {
+    const name = linkText(item?.[nameKey])
+    const url = linkText(item?.url)
+    if (!name || !/^https?:\/\//i.test(url) || !URL.canParse(url)) return []
+    return [{ name, url, desc: linkText(item.desc), item }]
+  })
+}
+
 /* -------------------------------------------------------------------------- */
 /* 碎碎念                                                                      */
 /* -------------------------------------------------------------------------- */
 
 export { noteTags, type NoteItem, type NoteTag } from '#shared/notes'
 
-const noteIndex = import.meta.glob<NoteItem[]>('../content/notes/*.yaml', {
-  query: '?note-index',
-  import: 'default',
-  eager: true
-})
-
-// 各月合成一条时间线，同日多条记录按作者在 YAML 中的排列顺序展示。
-export const notes = Object.values(noteIndex).flat()
-  .sort((a, b) => b.date.localeCompare(a.date) || a.offset - b.offset)
+export const notes = shallowReactive(noteItems)
 
 /* -------------------------------------------------------------------------- */
 /* 关于页面                                                                    */
@@ -276,21 +276,36 @@ interface AboutConfig {
 }
 
 // 各语言独立维护完整配置，列表的顺序、数量与链接可以不同，不能按下标套用另一份内容。
-function loadContent(locale: ConfigLocale) {
-  const siteConfig = readConfig(`site/${locale}.yaml`) as unknown as SiteConfig
-  const about = readConfig(`about/${locale}.yaml`) as unknown as AboutConfig
+function loadContent(files: typeof configFiles, locale: ConfigLocale) {
+  const siteConfig = readConfig(files, `site/${locale}.yaml`) as unknown as SiteConfig
+  const about = readConfig(files, `about/${locale}.yaml`) as unknown as AboutConfig
   return {
     siteConfig,
     siteGitHubLink: resolveSiteGitHubLink(siteConfig.githubUrl),
-    siteLinks: contentItems<SiteLinkItem>(`sites/${locale}.yaml`).map(item => ({
-      ...item, invertDark: item.invertDark === true
+    siteLinks: readLinks(files, `sites/${locale}.yaml`, 'title').map(({ name, url, desc, item }): SiteLinkItem => ({
+      title: name, url, desc, category: linkText(item.category), logo: linkText(item.logo), invertDark: item.invertDark === true
     })),
-    friends: contentItems<FriendItem>(`friends/${locale}.yaml`),
+    friends: readLinks(files, `friends/${locale}.yaml`, 'name').map(({ name, url, desc, item }): FriendItem => ({
+      name, url, desc, avatar: linkText(item.avatar), group: linkText(item.group), tag: linkText(item.tag)
+    })),
     about: { ...about, sections: sectionCopy(about.sections) }
   }
 }
 
-export const contentByLocale = {
-  'zh-CN': loadContent('zh-CN'),
-  'en-US': loadContent('en-US')
+function loadLocales(files: typeof configFiles) {
+  return { 'zh-CN': loadContent(files, 'zh-CN'), 'en-US': loadContent(files, 'en-US') }
+}
+
+export const contentByLocale = shallowReactive(loadLocales(configFiles))
+
+if (import.meta.hot) {
+  // 原地更新已保存的阅读数据，避免 Vite 重建布局并打断编辑器中的保存或切换。
+  import.meta.hot.accept('./pageFiles', (updated) => {
+    if (!updated) return
+    Object.assign(contentByLocale, loadLocales(updated.configFiles))
+    const next: typeof noteItems = updated.noteItems
+    if (next.length !== notes.length || next.some((item, i) => item !== notes[i])) {
+      notes.splice(0, notes.length, ...next)
+    }
+  })
 }

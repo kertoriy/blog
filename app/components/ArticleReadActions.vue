@@ -1,45 +1,32 @@
 <template>
-  <div class="article-read-actions col-span-full flex shrink-0 items-center gap-2 border-t border-border pt-3">
-    <slot>
-      <NuxtLink :to="backPath" :title="t('article.back')">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        <span>{{ t('article.back') }}</span>
-      </NuxtLink>
-      <NuxtLinkLocale
-        v-if="localEditor" :to="{ name: 'library-edit-slug', params: { slug } }"
-        :title="t('editor.editArticle')"
-      >
-        <Pencil :size="14" aria-hidden="true" />
-        <span>{{ t('editor.editArticle') }}</span>
-      </NuxtLinkLocale>
-    </slot>
+  <!-- 宽屏预留与编辑面板切换器相同的上下间距，切换模式时返回按钮保持原位。 -->
+  <div class="flex shrink-0 items-center gap-2" :class="compact ? 'w-full justify-between py-0.75' : 'article-read-actions col-span-full border-t border-border pt-3'">
+    <NuxtLink :to="backPath" :title="t('article.back')" :aria-label="t('article.back')"
+      :class="{ 'ui-btn size-8 px-0 @xs/edit-card:size-9': compact }">
+      <ArrowLeft :size="compact ? 17 : 15" aria-hidden="true" />
+      <span v-if="!compact">{{ t('article.back') }}</span>
+    </NuxtLink>
+    <!-- 宽屏进入编辑时保留目录，单栏仍从文末进入正文。 -->
+    <NuxtLinkLocale
+      v-if="showEdit" :to="{ name: 'library-edit-slug', params: { slug }, query: compact ? { panel: 'toc' } : {} }"
+      :title="t('editor.editArticle')" :aria-label="t('editor.editArticle')"
+      :class="{ 'ui-btn-primary size-8 px-0 @xs/edit-card:size-9': compact }"
+    >
+      <Pencil :size="compact ? 16 : 14" aria-hidden="true" />
+      <span v-if="!compact">{{ t('editor.editArticle') }}</span>
+    </NuxtLinkLocale>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ArrowLeft, Pencil } from 'lucide-vue-next'
 
-const props = defineProps<{ slug: string }>()
+defineProps<{ slug: string, backPath: string, showEdit: boolean, compact?: boolean }>()
 const { t } = useI18n()
-const localEditor = useLocalArticleAccess()
-const localePath = useLocalePath()
-const backPath = ref(localePath('/library'))
-
-function syncBackPath() {
-  // 进入或重新激活文章时保留列表筛选条件；分栏和章节锚点的变化不改写返回目标。
-  const previous = window.history.state?.back
-  const path = typeof previous === 'string' ? previous.split(/[?#]/, 1)[0] : undefined
-  if (props.slug && path === localePath({ name: 'library-edit-slug', params: { slug: props.slug } })) return
-  backPath.value = path === localePath('/library') || path === localePath('/archive') ? previous : localePath('/library')
-}
-
-onMounted(syncBackPath)
-onActivated(syncBackPath)
 </script>
 
 <style scoped>
-/* 编辑态在同一行插入返回链接和信息按钮，共用阅读态的尺寸、间距与交互样式。 */
-.article-read-actions > :deep(:is(a, button)) {
+.article-read-actions > a {
   display: inline-flex;
   flex: 1 1 0;
   align-items: center;
@@ -57,7 +44,11 @@ onActivated(syncBackPath)
   cursor: pointer;
 }
 
-.article-read-actions > :deep(:is(a, button):is(:hover, :focus-visible)) {
+.article-read-actions > a:only-child {
+  flex: none;
+}
+
+.article-read-actions > a:is(:hover, :focus-visible) {
   color: var(--ui-accent-ink);
   border-color: var(--ui-accent);
 }
