@@ -39,8 +39,8 @@ export default defineEventHandler(async (event) => {
     || input.tags.some(tag => typeof tag !== 'string' || !tag.trim() || /[\r\n\u0000-\u001f]/.test(tag))) {
     throw createError({ statusCode: 400, message: '标签格式不正确' })
   }
-  if (typeof input.body !== 'string' || input.body.length > 900000 || !input.body.trim()) {
-    throw createError({ statusCode: 400, message: '请填写文章正文' })
+  if (typeof input.body !== 'string' || input.body.length > 900000) {
+    throw createError({ statusCode: 400, message: '正文格式不正确或过长' })
   }
 
   // 兼容仍提交分类的旧版编辑器，新的文章文件只保存一份标签。

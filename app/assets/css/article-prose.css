@@ -98,7 +98,7 @@
 
 /* 主章节通过字号和留白建立节奏。 */
 :is(.md-prose .md-h1, .md-prose:where(.tiptap) h1) {
-  margin-block: clamp(2.5rem, 5cqi, 3.25rem) 1.125rem;
+  margin-block: clamp(2.125rem, 4.25cqi, 2.75rem) 1.125rem;
   font-size: clamp(1.5rem, 1.2rem + 1.2cqi, 1.875rem);
   font-weight: 750;
   line-height: 1.35;

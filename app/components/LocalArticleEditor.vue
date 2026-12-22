@@ -7,10 +7,12 @@
     </PageToolbar>
 
     <!-- 写入异常在长文中也要可见，失败时留在原处，允许继续编辑和复制。 -->
-    <div v-if="message" role="alert" class="sticky top-18 z-40 mx-auto mb-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-canvas px-4 py-2 text-sm text-ink-secondary shadow-md max-[52rem]:top-28">
-      {{ message }}
-      <button v-if="loadFailed || conflict" type="button" class="ui-btn" :disabled="coverBusy" @click="reloadArticle">{{ t('editor.reload') }}</button>
-      <button v-else-if="writeFailed" type="button" class="ui-btn" :disabled="saving" @click="flushChanges">{{ t('editor.retry') }}</button>
+    <div v-if="message" class="pointer-events-none sticky top-18 z-40 h-0 shrink-0 max-[52rem]:top-28">
+      <div role="alert" class="pointer-events-auto absolute top-0 left-1/2 flex w-max max-w-full -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-border bg-canvas px-4 py-2 text-sm text-ink-secondary shadow-md">
+        {{ message }}
+        <button v-if="loadFailed || conflict" type="button" class="ui-btn" :disabled="coverBusy" @click="reloadArticle">{{ t('editor.reload') }}</button>
+        <button v-else-if="writeFailed" type="button" class="ui-btn" :disabled="saving" @click="flushChanges">{{ t('editor.retry') }}</button>
+      </div>
     </div>
     <p v-if="!ready && !loadFailed" role="status">{{ t('editor.loading') }}</p>
     <!-- 正文和文章信息共享同一份草稿。切换右栏只改变可见区域，保留正文选区、撤销栈和待保存的输入。 -->
@@ -507,7 +509,7 @@ function reloadArticle() {
 }
 
 function missingField() {
-  if (!form.title.trim() || !body.value.trim()) return t('editor.missing')
+  if (!form.title.trim()) return t('editor.missing')
   if (!props.slug && !/^[a-z0-9]{8}$/.test(form.slug)) return t('editor.invalidFilename')
   return dateError.value
 }
@@ -597,7 +599,7 @@ watch([form, body, coverBusy], () => {
   if (!ready.value || cancelled || cancelling.value || conflict.value) return
   message.value = ''
   writeFailed.value = false
-  // 填写新文章或临时清空正文时不创建空文件，也不把填写过程当成保存失败。
+  // 标题和日期有效后即可保存，即使正文暂时为空。
   if (!dirty.value || coverBusy.value || missingField()) return
   timer = setTimeout(flushChanges, 800)
 }, { deep: true })
@@ -799,27 +801,4 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-/* 空标题按普通段落显示井号；输入文字后再应用对应的标题样式并加入目录。 */
-.new-article .tiptap :is(h1, h2, h3, h4, h5, h6):has(> br.ProseMirror-trailingBreak:only-child) {
-  margin-block: var(--article-paragraph-gap);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-
-  &:first-child { margin-block-start: 0; }
-
-  &::before {
-    all: unset;
-    content: "#";
-    pointer-events: none;
-  }
-  &:is(h2)::before { content: "##"; }
-  &:is(h3)::before { content: "###"; }
-  &:is(h4)::before { content: "####"; }
-  &:is(h5)::before { content: "#####"; }
-  &:is(h6)::before { content: "######"; }
-}
 </style>
