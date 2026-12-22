@@ -37,27 +37,12 @@
             <slot v-if="editing && !editorInRail" name="editActions" :floating="true" />
           </div>
 
-          <!-- 预渲染出可直接引用的章节链接，展开时只改变面板可见性。 -->
-          <nav
-            v-if="article.headings.length"
-            v-show="tocOpen"
-            class="article-toc-popover pointer-events-auto absolute top-full right-5 z-30 flex max-h-[min(26rem,calc(100dvh_-_9rem))] w-70 max-w-[calc(100%_-_2.5rem)] flex-col rounded-card border border-border bg-canvas/95 p-4 text-left text-ink shadow-lg backdrop-blur-md max-[52rem]:right-3"
-            :aria-label="t('article.toc')"
-          >
-            <div class="mb-1 flex shrink-0 justify-end">
-              <button
-                type="button"
-                class="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-ink-muted hover:bg-surface hover:text-ink"
-                :aria-label="t('article.closeToc')"
-                @click="tocOpen = false"
-              >
-                <X :size="13" aria-hidden="true" />
-              </button>
-            </div>
-            <div ref="popoverTocList" :lang="article.lang" class="min-h-0 overflow-y-auto overscroll-contain">
+          <!-- 窄屏目录与站点导航使用同样的模态抽屉，章节链接仍保留在预渲染内容中。 -->
+          <TocDrawer v-if="article.headings.length" v-model="tocOpen" :label="t('article.toc')">
+            <div ref="popoverTocList" :lang="article.lang">
               <TocList class="toc-connected article-toc-list" :items="tocEntries" :active-id="activeHeadingId" :links="!editing" highlight="text" show-heading-level @select="selectHeading" />
             </div>
-          </nav>
+          </TocDrawer>
         </PageToolbar>
 
         <header ref="heroEl" class="article-hero relative flex h-95 w-full flex-col justify-between overflow-hidden text-white px-5 pt-14 pb-12 @max-[680px]/blog-content:px-4 @max-[680px]/blog-content:pb-11">
@@ -202,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+import TocDrawer from '~/components/TocDrawer.vue'
 import { CalendarDays, Clock3, EggFried, Eye, FileText, ListTree, X } from 'lucide-vue-next'
 import { groupTocHeadings } from '~/utils/toc'
 import { articles, type BlogArticle } from '~/utils/articles'
@@ -374,7 +360,7 @@ watch(() => props.article.headings, syncReadingPosition, { flush: 'post' })
 // 等悬浮栏插槽里的 v-show 生效后再测量。只滚动目录自身，让当前项可见且正文保持原位。
 watch([activeHeadingId, railTab, railVisible, tocOpen], async () => {
   await nextTick()
-  const list = tocOpen.value ? popoverTocList.value : railTocList.value
+  const list = tocOpen.value ? popoverTocList.value?.parentElement : railTocList.value
   const current = list?.querySelector('[aria-current="location"]')
   if (!list?.clientHeight || !current) return
   const row = current.getBoundingClientRect()
@@ -489,8 +475,7 @@ onBeforeUnmount(disconnectScroll)
 @container article-layout (min-width: 56rem) {
   .article-toc-rail { display: flex; }
   .article-toc-rail .toc-label { text-wrap: balance; }
-  .article-toc-trigger,
-  .article-toc-popover { display: none; }
+  .article-toc-trigger { display: none; }
 }
 
 /* 矮窗口收紧留白，保留操作按钮的点击范围。 */

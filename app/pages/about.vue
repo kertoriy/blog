@@ -4,7 +4,7 @@
     <ReadingRail :label="t('about.toc')" overlay>
       <template #actions="{ wide }">
         <div v-if="!wide || canEditSource" :class="wide ? 'flex items-center' : 'page-filter-toolbar relative flex items-center justify-between gap-2 px-5 pt-5.5 max-[52rem]:px-3 max-[52rem]:pt-3.5'">
-          <div v-if="!wide" ref="tocWrapRef" class="flex min-w-0">
+          <div v-if="!wide" class="flex min-w-0">
             <button
               type="button"
               class="about-toc-trigger ui-floating-btn min-w-0 shrink gap-2 px-3.5"
@@ -18,17 +18,11 @@
               <span class="h-3 w-px shrink-0 bg-border-strong/75" aria-hidden="true" />
               <span class="truncate font-semibold text-ink">{{ activeChapter.text }}</span>
             </button>
-            <Transition name="about-toc-fade">
-              <nav
-                v-if="tocOpen"
-                id="about-toc-menu"
-                ref="tocMenu"
-                class="pointer-events-auto absolute top-full left-5 z-40 mt-2 w-60 max-w-[calc(100%_-_2.5rem)] max-h-[min(30rem,calc(100dvh_-_8rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-canvas/95 p-2 shadow-lg backdrop-blur-md max-[52rem]:left-3"
-                :aria-label="t('about.jump')"
-              >
+            <TocDrawer v-model="tocOpen" :label="t('about.toc')">
+              <div id="about-toc-menu" ref="tocMenu">
                 <TocList class="toc-connected" :items="aboutChapters" :active-id="activeChapterId" @select="jumpToChapter" />
-              </nav>
-            </Transition>
+              </div>
+            </TocDrawer>
           </div>
           <DevOnly>
             <LocalSourceEditor v-if="canEditSource" ref="sourceEditor" page="about" :wide="wide" />
@@ -455,6 +449,7 @@
 </template>
 
 <script setup lang="ts">
+import TocDrawer from '~/components/TocDrawer.vue'
 import type { Component } from 'vue'
 import type LocalSourceEditor from '~/components/LocalSourceEditor.vue'
 import {
@@ -489,7 +484,6 @@ const { siteConfig, siteGitHubLink, about } = useBlogContent()
 const baseURL = useRuntimeConfig().app.baseURL
 
 const aboutPageRef = ref<HTMLElement | null>(null)
-const tocWrapRef = ref<HTMLElement | null>(null)
 const tocMenu = useTemplateRef<HTMLElement>('tocMenu')
 const chapterList = useTemplateRef<HTMLElement>('chapterList')
 const tocOpen = ref(false)
@@ -514,9 +508,9 @@ const activeChapter = computed(() =>
 )
 
 // 矮窗口下只在当前章节越界时滚动目录，避免打断正文的平滑跳转。
-watch([chapterList, tocMenu, activeChapterId, () => sourceEditor.value?.opened], ([rail, menu, , editing]) => {
+watch([chapterList, tocMenu, activeChapterId, () => sourceEditor.value?.opened, tocOpen], ([rail, menu, , editing]) => {
   if (rail) tocOpen.value = false
-  const list = rail ?? menu
+  const list = rail ?? (tocOpen.value ? menu?.parentElement : null)
   if (!list) return
   if (editing) {
     list.scrollTop = 0
@@ -590,20 +584,6 @@ function jumpToChapter(id: string) {
   })
 }
 
-function handleDocumentClick(event: MouseEvent) {
-  if (!tocOpen.value) return
-  const target = event.target as Node | null
-  if (target && tocWrapRef.value && !tocWrapRef.value.contains(target)) {
-    tocOpen.value = false
-  }
-}
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && tocOpen.value) {
-    tocOpen.value = false
-  }
-}
-
 async function copySocialValue(key: string, value: string) {
   if (!import.meta.client) return
   try {
@@ -630,17 +610,10 @@ watch(aboutPageRef, (page, _, onCleanup) => {
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
-onMounted(() => {
-  document.addEventListener('click', handleDocumentClick)
-  window.addEventListener('keydown', handleKeydown)
-})
-
 onDeactivated(() => { tocOpen.value = false })
 
 onBeforeUnmount(() => {
   clearTimeout(copyTimer)
-  document.removeEventListener('click', handleDocumentClick)
-  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -677,17 +650,6 @@ onBeforeUnmount(() => {
 .about-toc-trigger.is-open {
   border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border-strong));
   color: var(--ui-ink);
-}
-
-.about-toc-fade-enter-active,
-  .about-toc-fade-leave-active {
-  transition: opacity 150ms ease, transform 150ms ease;
-}
-
-.about-toc-fade-enter-from,
-  .about-toc-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
 }
 
 .about-scene + .about-scene {
