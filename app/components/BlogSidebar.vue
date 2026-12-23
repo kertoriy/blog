@@ -16,7 +16,7 @@
       <button
         v-if="!mobile"
         type="button"
-        class="blog-icon-btn blog-collapse-btn place-items-center rounded-[9px] cursor-pointer"
+        class="blog-icon-btn blog-collapse-btn inline-grid place-items-center"
         :title="isCollapsed ? t('shell.expand') : t('shell.collapse')"
         :aria-label="isCollapsed ? t('shell.expand') : t('shell.collapse')"
         @click="isCollapsed ? $emit('expand') : $emit('collapse')"
@@ -27,7 +27,7 @@
       <button
         v-else
         type="button"
-        class="blog-icon-btn place-items-center rounded-[9px] cursor-pointer"
+        class="blog-icon-btn inline-grid place-items-center"
         :aria-label="t('shell.close')"
         autofocus
         @click="$emit('close')"

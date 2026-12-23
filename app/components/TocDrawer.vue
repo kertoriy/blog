@@ -7,7 +7,7 @@
         </span>
         <span class="truncate text-sm font-semibold text-ink">{{ label }}</span>
       </div>
-      <button type="button" class="blog-icon-btn place-items-center rounded-[9px] cursor-pointer" :aria-label="t('common.close')" @click="close">
+      <button type="button" class="blog-icon-btn inline-grid place-items-center" :aria-label="t('common.close')" @click="close">
         <X :size="17" :stroke-width="1.75" aria-hidden="true" />
       </button>
     </div>
