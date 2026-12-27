@@ -29,13 +29,13 @@
                 <div class="ui-tag article-field-heading">
                   <label for="article-title"><Type :size="15" aria-hidden="true" />{{ t('editor.title') }}</label>
                 </div>
-                <input id="article-title" v-model="form.title" maxlength="160" :placeholder="t('editor.titleHint')">
+                <input id="article-title" v-model="form.title" maxlength="160" spellcheck="false" :placeholder="t('editor.titleHint')">
               </div>
               <div class="grid min-w-0 gap-1.5">
                 <div class="ui-tag article-field-heading">
                   <label for="article-summary"><AlignLeft :size="15" aria-hidden="true" />{{ t('editor.summary') }}</label>
                 </div>
-                <textarea id="article-summary" v-model="form.summary" rows="2" maxlength="500" :placeholder="t('editor.summaryHint')"
+                <textarea id="article-summary" v-model="form.summary" rows="2" maxlength="500" spellcheck="false" :placeholder="t('editor.summaryHint')"
                   class="w-full resize-y rounded-2xl border border-border bg-surface px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-muted" />
               </div>
               <div class="grid min-w-0 gap-1.5">
@@ -72,7 +72,7 @@
                   <div class="ui-tag article-field-heading">
                     <label for="article-tags"><Tags :size="15" aria-hidden="true" />{{ t('chart.tags') }}</label>
                   </div>
-                  <input id="article-tags" v-model="tagInput" class="col-span-2 row-start-2 min-w-0" maxlength="50" :placeholder="t('editor.tagsHint')"
+                  <input id="article-tags" v-model="tagInput" class="col-span-2 row-start-2 min-w-0" maxlength="50" spellcheck="false" :placeholder="t('editor.tagsHint')"
                     @keydown.enter.prevent="addTag">
                   <button type="button" class="ui-btn col-start-2 row-start-1 h-7 rounded-[10px] border-border px-2.5 text-xs shadow-none enabled:hover:text-accent-ink disabled:cursor-default disabled:opacity-50"
                     :disabled="!tagInput.trim()" @click="addTag">{{ t('editor.addTag') }}</button>
@@ -364,6 +364,7 @@ const editor = useEditor({
     attributes: () => ({
       class: 'md-prose',
       role: 'textbox',
+      spellcheck: 'false',
       'aria-multiline': 'true',
       'aria-label': t('editor.body'),
       'data-placeholder': t('editor.bodyHint')
@@ -707,7 +708,7 @@ onBeforeUnmount(() => {
     position-area: bottom;
     justify-self: anchor-center;
     margin-block: 0.5rem;
-    position-try-fallbacks: flip-block;
+    position-try-fallbacks: flip-block, flip-inline;
   }
 }
 .article-heading-menu button {

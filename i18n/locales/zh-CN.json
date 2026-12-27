@@ -380,6 +380,16 @@
     "bullets": "无序列表",
     "ordered": "有序列表",
     "quote": "引用",
+    "callout": "提示块",
+    "calloutTitleHint": "输入提示标题（留空使用默认）",
+    "calloutRemove": "转为普通段落",
+    "callouts": {
+      "info": "说明",
+      "tip": "提示",
+      "warning": "注意",
+      "danger": "警告",
+      "details": "详情"
+    },
     "code": "代码块",
     "undo": "撤销",
     "redo": "重做",
@@ -411,6 +421,7 @@
     "friends": "{count} 位",
     "tags": "{count} 标签",
     "characters": "{count} 字",
+    "readMinutes": "约 {count} 分钟",
     "reads": "{count} 阅读",
     "days": "{count} 天"
   },

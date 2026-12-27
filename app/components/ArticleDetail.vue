@@ -45,7 +45,7 @@
           </TocDrawer>
         </PageToolbar>
 
-        <header ref="heroEl" class="article-hero relative flex h-95 w-full flex-col justify-between overflow-hidden text-white px-5 pt-14 pb-12 @max-[680px]/blog-content:px-4 @max-[680px]/blog-content:pb-11">
+        <header ref="heroEl" class="article-hero relative flex h-80 w-full flex-col justify-between overflow-hidden text-white px-5 pt-12 pb-10 @max-[680px]/blog-content:h-auto @max-[680px]/blog-content:min-h-72 @max-[680px]/blog-content:px-4 @max-[680px]/blog-content:pt-12 @max-[680px]/blog-content:pb-9">
           <div class="article-hero-bg pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <ArticleCoverImage
               :cover="article.cover" :preview="article.previews?.hero" :alt="article.title"
@@ -54,7 +54,7 @@
           </div>
           <div class="article-hero-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
 
-          <div class="article-hero-center relative z-10 my-auto flex w-full flex-col items-center px-4 pt-5 pb-3 text-center min-h-0 overflow-y-auto" tabindex="0" :aria-label="t('article.cover')">
+          <div class="article-hero-center relative z-10 my-auto flex w-full flex-col items-center px-4 pt-3 pb-2 text-center min-h-0 overflow-y-auto" tabindex="0" :aria-label="t('article.cover')">
             <h1 :lang="article.lang" class="article-hero-title m-0 text-[clamp(24px,3.2cqi,36px)] font-bold leading-[1.3] tracking-[-0.015em] text-white">
               {{ article.title }}
             </h1>
@@ -96,7 +96,7 @@
 
               <span class="article-meta-chip px-3 inline-flex h-7.5 items-center gap-1.5 rounded-full border border-white/14 bg-black/38 text-[11.5px] font-medium tabular-nums backdrop-blur-md text-white/88" :title="t('article.duration')">
                 <Clock3 :size="12.5" class="shrink-0 text-white/65" aria-hidden="true" />
-                <span>{{ article.readTime }}</span>
+                <span>{{ t('count.readMinutes', { count: article.readMinutes }) }}</span>
               </span>
 
             </div>
@@ -108,7 +108,7 @@
           </svg>
         </header>
 
-        <div class="mx-auto w-full max-w-208 px-6 pt-9 pb-16 sm:px-10 @max-2xl/blog-content:px-4 @max-2xl/blog-content:pt-7 @max-2xl/blog-content:pb-12">
+        <div class="mx-auto w-full max-w-3xl px-8 pt-10 pb-20 @2xl/blog-content:px-10 @max-lg/blog-content:px-5 @max-lg/blog-content:pt-4 @max-lg/blog-content:pb-12">
           <ArticleReader :article="article">
             <template v-if="$slots.body" #default><slot name="body" /></template>
           </ArticleReader>
@@ -127,7 +127,7 @@
     </div>
 
     <aside v-if="canEdit || editing || tocEntries.length" ref="tocRail" class="article-toc-rail relative hidden min-h-0 shrink-0 flex-col gap-2"
-      :style="{ width: railWidthCss(railWidth) ?? 'clamp(15rem, 30%, 28rem)' }">
+      :style="{ width: railWidthCss(railWidth) ?? 'clamp(15rem, 23.5%, 20rem)' }">
       <RailResizeHandle v-if="railVisible" v-model="railWidth" />
       <!-- 返回始终是操作栏的第一个控件，视觉位置与键盘顺序在读写切换后保持一致。 -->
       <section v-if="railVisible" class="article-edit-card @container/edit-card flex shrink-0 items-center justify-between gap-1 rounded-panel border border-border bg-canvas px-2.5 py-2"
@@ -154,7 +154,7 @@
         <div v-if="editing" v-show="railTab === 'info'" ref="infoRail" class="flex min-h-0 flex-1 flex-col" />
         <div v-if="$slots.assistant" v-show="railTab === 'assistant'" ref="assistantRail" class="flex min-h-0 flex-1 flex-col" />
         <div v-show="!editing || railTab === 'toc'" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
-          <nav v-if="tocEntries.length" class="flex min-h-28 flex-col rounded-2xl border border-border bg-(--ui-bar-bg) px-2 py-4" :aria-label="t('article.toc')">
+          <nav v-if="tocEntries.length" class="flex min-h-24 flex-col px-1 py-1" :aria-label="t('article.toc')">
             <div ref="railTocList" :lang="article.lang" class="min-h-0 overflow-y-auto overscroll-contain">
               <TocList class="toc-connected article-toc-list" :items="tocEntries" :active-id="activeHeadingId" :links="!editing" highlight="text" show-heading-level @select="selectHeading" />
             </div>
@@ -422,13 +422,10 @@ onBeforeUnmount(disconnectScroll)
 }
 /* 读写模式都由内容区铺满文章底色，短文下方的留白也与封面弧线同色。 */
 .blog-content:has(.article-detail) {
-  --ui-article-canvas: #171717;
+  --ui-article-canvas: var(--ui-canvas);
   padding: 0;
   background-color: var(--ui-article-canvas);
   transition: background-color 240ms ease;
-}
-:root[data-theme="light"] .blog-content:has(.article-detail) {
-  --ui-article-canvas: #ffffff;
 }
 
 /* 桌面内容格只负责分配高度，卡片各自绘制四边与圆角。正文在卡内滚动，栏间露出站点底色。 */

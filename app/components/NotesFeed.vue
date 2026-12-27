@@ -1,21 +1,51 @@
 <template>
   <div>
-    <ol class="chat-feed my-0 flex w-full min-w-0 list-none flex-col gap-7 pb-2 pl-0" :aria-label="t('notes.feed')">
-      <li v-for="note in loaded" :key="`${note.date}:${note.offset}`" class="chat-entry flex w-full flex-col items-center gap-2.5">
-        <div class="chat-meta-row flex items-center justify-center">
-          <time class="feed-date-pill" :datetime="note.date.replace(' ', 'T')">{{ note.date }}</time>
+    <ol class="chat-feed mx-auto my-0 flex w-full max-w-[46rem] min-w-0 list-none flex-col gap-9 px-4 pt-3 pb-4 @max-[600px]/blog-content:gap-7 @max-[600px]/blog-content:px-1 @max-[600px]/blog-content:pt-1" :aria-label="t('notes.feed')">
+      <li
+        v-for="(note, index) in loaded"
+        :key="`${note.date}:${note.offset}`"
+        class="chat-entry flex w-full flex-col gap-5 @max-[600px]/blog-content:gap-3.5"
+        :class="{ 'is-same-day': !showDayDivider(index) }"
+      >
+        <div v-if="showDayDivider(index)" class="chat-day-divider flex items-center justify-center gap-3.5">
+          <span class="chat-day-line h-px flex-1 max-w-20" aria-hidden="true" />
+          <span class="feed-date-pill">{{ noteDay(note.date) }}</span>
+          <span class="chat-day-line h-px flex-1 max-w-20" aria-hidden="true" />
         </div>
 
-        <article class="chat-bubble relative w-full overflow-hidden text-left rounded-2xl border border-dashed transition-[border-color,background-color,box-shadow] duration-200 ease-out px-5 py-4.5 @max-[600px]/blog-content:px-4 @max-[600px]/blog-content:py-3.5" :style="{ '--tag-tint': noteTagColors[note.tag] }">
-          <!-- 标签低透明大字背景水印（呼应首页/关于页水印语言） -->
-          <span class="chat-tag-watermark pointer-events-none absolute right-4 bottom-2 z-0 select-none font-sans text-[clamp(38px,5.2cqi,54px)] font-extrabold leading-none tracking-[0.04em] whitespace-nowrap transition-opacity duration-200" aria-hidden="true">
-            <span class="chat-tag-watermark-hash mr-0.5 text-[0.74em] font-bold opacity-75">#</span>{{ t('notes.tags.' + note.tag) }}
-          </span>
+        <div class="chat-row flex w-full min-w-0 items-start justify-end gap-3.5 @max-[600px]/blog-content:gap-2.5">
+          <div class="flex min-w-0 flex-1 flex-col items-end gap-2">
+            <div class="chat-sender-meta flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 pr-0.5">
+              <time class="font-mono text-[11px] leading-none tabular-nums text-ink-muted" :datetime="note.date.replace(' ', 'T')">
+                {{ noteTime(note.date) }}
+              </time>
+              <button
+                type="button"
+                class="chat-tag-chip inline-flex h-[22px] cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium leading-none transition-[background-color,border-color,color] duration-150"
+                :class="{ 'is-active': filter === note.tag }"
+                :style="{ '--tag-tint': noteTagColors[note.tag] }"
+                :aria-pressed="filter === note.tag"
+                @click="emit('select-tag', note.tag)"
+              >
+                <i class="chat-tag-dot size-1.5 shrink-0 rounded-full" aria-hidden="true" />
+                <span>{{ t('notes.tags.' + note.tag) }}</span>
+              </button>
+              <span class="text-[13px] font-semibold leading-none text-ink">{{ siteConfig.brand }}</span>
+            </div>
 
-          <!-- 渲染器会先转义原始 HTML，避免 Markdown 内容注入页面 -->
-          <!-- eslint-disable-next-line vue/no-v-html -->
-          <div class="chat-body relative z-10 flex min-w-0 flex-col gap-2.5 text-[15.5px] leading-[1.8] break-words text-ink" v-html="note.html" />
-        </article>
+            <article class="chat-bubble relative w-fit max-w-[min(88%,35rem)] px-5.5 py-4.5 text-left transition-[border-color,background-color,box-shadow] duration-200 ease-out @max-[600px]/blog-content:max-w-[94%] @max-[600px]/blog-content:px-4 @max-[600px]/blog-content:py-3.5">
+              <!-- 渲染器会先转义原始 HTML，避免 Markdown 内容注入页面 -->
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <div class="chat-body relative z-10 flex min-w-0 flex-col gap-3 text-[14.5px] leading-[1.82] break-words text-ink" v-html="note.html" />
+            </article>
+          </div>
+
+          <div class="chat-avatar-wrap relative mt-0.5 shrink-0" aria-hidden="true">
+            <span class="chat-avatar-ring block size-10 overflow-hidden rounded-full @max-[600px]/blog-content:size-8.5">
+              <img :src="authorAvatar" alt="" class="chat-avatar-img size-full select-none object-cover" loading="lazy">
+            </span>
+          </div>
+        </div>
       </li>
     </ol>
     <div class="scroll-load-sentinel" aria-live="polite">
@@ -29,15 +59,23 @@
 </template>
 
 <script setup lang="ts">
-import type { NoteItem } from '~/utils/content'
+import { resolveSiteHeroImage, type NoteItem, type NoteTag } from '~/utils/content'
 import { renderMarkdown } from '~/utils/markdown'
 import { noteTagColors } from '~/utils/noteTagColors'
 
 const { t } = useI18n()
+const { siteConfig } = useBlogContent()
+const baseURL = useRuntimeConfig().app.baseURL
+const authorAvatar = computed(() => resolveSiteHeroImage(baseURL, siteConfig.value))
 
 const props = defineProps<{ items: NoteItem[], filter: string }>()
+const emit = defineEmits<{ 'select-tag': [tag: NoteTag] }>()
+
 const renderBody = (body: string) => renderMarkdown(body, { preserveLineBreaks: true, belowTitle: true }).html
 const pageSize = 5
+
+const noteDay = (date: string) => date.slice(0, 10)
+const noteTime = (date: string) => date.slice(11) || '00:00'
 
 // 首批由 Nuxt 预渲染，后续复用同一份正文模块，每批仅渲染可见记录。
 async function readBatch(start: number) {
@@ -55,6 +93,13 @@ const hasMore = computed(() => loaded.value.length < props.items.length)
 const loading = ref(false)
 const failed = ref(false)
 const sentinel = ref<HTMLElement | null>(null)
+
+function showDayDivider(index: number) {
+  if (index === 0) return true
+  const current = loaded.value[index]
+  const previous = loaded.value[index - 1]
+  return !current || !previous || noteDay(current.date) !== noteDay(previous.date)
+}
 
 async function loadMore() {
   if (status.value !== 'success' || loading.value || !hasMore.value) return
@@ -83,76 +128,102 @@ watch(sentinel, (target, _, onCleanup) => {
 </script>
 
 <style>
+.chat-entry.is-same-day {
+  margin-top: -1rem;
+}
+
+.chat-day-line {
+  background: linear-gradient(90deg, transparent, var(--ui-border), transparent);
+}
+
 .chat-entry:hover .feed-date-pill {
   border-color: var(--ui-border-strong);
   color: var(--ui-ink-secondary);
 }
 
-.chat-bubble {
+.chat-avatar-ring {
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-surface-subtle);
+  box-shadow: var(--ui-shadow-control);
+}
+
+.chat-avatar-img {
+  object-position: 28% 8%;
+  transform-origin: 30% 18%;
+  transform: scale(1.68);
+}
+
+.chat-tag-chip {
   --tag-tint: var(--ui-accent);
-  border-color: color-mix(in srgb, var(--ui-border-strong) 88%, transparent);
-  background-color: color-mix(in srgb, var(--ui-bar-bg) 52%, var(--ui-canvas));
-  background-image: radial-gradient(color-mix(in srgb, var(--ui-ink) 7%, transparent) 1px, transparent 1px),
-      radial-gradient(circle at 96% 96%, color-mix(in srgb, var(--tag-tint) 9%, transparent) 0%, transparent 56%);
-  background-size: 16px 16px, 100% 100%;
-  background-position: 8px 8px, center;
+  border-color: var(--ui-border);
+  background-color: var(--ui-surface-subtle);
+  color: var(--ui-ink-secondary);
 }
 
-:root[data-theme="dark"] .chat-bubble {
-  background-color: color-mix(in srgb, var(--ui-surface-subtle) 62%, var(--ui-canvas));
-  background-image: radial-gradient(color-mix(in srgb, var(--ui-ink) 6%, transparent) 1px, transparent 1px),
-      radial-gradient(circle at 96% 96%, color-mix(in srgb, var(--tag-tint) 11%, transparent) 0%, transparent 58%);
+.chat-tag-dot {
+  background-color: var(--tag-tint);
 }
 
-.chat-entry:hover .chat-bubble {
-  border-color: color-mix(in srgb, var(--tag-tint) 46%, var(--ui-border-strong));
+.chat-tag-chip:hover {
+  border-color: var(--ui-border-strong);
+  background-color: var(--ui-surface-hover);
+  color: var(--ui-ink);
+}
+
+.chat-tag-chip.is-active {
+  border-color: color-mix(in srgb, var(--tag-tint) 42%, var(--ui-border-strong));
   background-color: var(--ui-canvas);
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--tag-tint) 22%, transparent);
+  color: var(--ui-ink);
 }
 
-.chat-tag-watermark {
-  color: var(--tag-tint);
-  opacity: 0.1;
+.chat-bubble {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px 4px 22px 22px;
+  background-color: var(--ui-surface-subtle);
 }
 
-:root[data-theme="dark"] .chat-tag-watermark {
-  opacity: 0.12;
+.chat-row:hover .chat-bubble {
+  border-color: var(--ui-border-strong);
+  background-color: var(--ui-canvas);
+  box-shadow: var(--ui-shadow-control);
 }
 
-.chat-entry:hover .chat-tag-watermark {
-  opacity: 0.16;
+:root[data-theme="dark"] .chat-row:hover .chat-bubble {
+  border-color: var(--ui-border-strong);
+  background-color: var(--ui-surface-hover);
+  box-shadow: none;
 }
 
 .chat-body .md-p,
-  .chat-body .md-h1,
-  .chat-body .md-h2,
-  .chat-body .md-h3,
-  .chat-body .md-h4,
-  .chat-body .md-h5,
-  .chat-body .md-h6 {
+.chat-body .md-h1,
+.chat-body .md-h2,
+.chat-body .md-h3,
+.chat-body .md-h4,
+.chat-body .md-h5,
+.chat-body .md-h6 {
   margin: 0px;
 }
 
 .chat-body .md-h1,
-  .chat-body .md-h2,
-  .chat-body .md-h3,
-  .chat-body .md-h4,
-  .chat-body .md-h5,
-  .chat-body .md-h6 {
+.chat-body .md-h2,
+.chat-body .md-h3,
+.chat-body .md-h4,
+.chat-body .md-h5,
+.chat-body .md-h6 {
   font-weight: 600;
   color: var(--ui-ink);
 }
 
 .chat-body .md-h1,
-  .chat-body .md-h2 {
+.chat-body .md-h2 {
   font-size: 1.125rem;
   line-height: 1.75rem;
 }
 
 .chat-body .md-h3,
-  .chat-body .md-h4,
-  .chat-body .md-h5,
-  .chat-body .md-h6 {
+.chat-body .md-h4,
+.chat-body .md-h5,
+.chat-body .md-h6 {
   font-size: 1rem;
   line-height: 1.5rem;
 }
@@ -164,7 +235,7 @@ watch(sentinel, (target, _, onCleanup) => {
 }
 
 .chat-body .md-inline-code,
-  .chat-body .md-pre {
+.chat-body .md-pre {
   border-radius: 0.375rem;
   background-color: var(--ui-canvas);
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -195,7 +266,7 @@ watch(sentinel, (target, _, onCleanup) => {
 }
 
 .chat-body .md-ul,
-  .chat-body .md-ol {
+.chat-body .md-ol {
   margin: 0px;
   padding-left: 1.5rem;
 }

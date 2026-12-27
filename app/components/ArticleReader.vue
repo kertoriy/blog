@@ -8,11 +8,33 @@
       </slot>
     </div>
 
-    <section v-if="article.sources.length" class="article-sources mt-10 border-t border-border pt-5" aria-labelledby="article-sources">
-      <h2 id="article-sources" class="m-0 text-sm font-semibold text-ink">{{ t('article.references') }}</h2>
-      <ol :lang="article.lang" class="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-secondary">
-        <li v-for="source in article.sources" :key="source.url">
-          <a :href="source.url" target="_blank" rel="noopener noreferrer" class="wrap-anywhere underline decoration-border underline-offset-4 hover:text-accent-ink">{{ source.title }}</a>
+    <section v-if="article.sources.length" class="article-sources mt-12 pt-6" aria-labelledby="article-sources">
+      <div class="article-sources-head flex items-center gap-2">
+        <Link2 class="article-sources-icon h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <h2 id="article-sources" class="m-0 text-xs font-semibold tracking-wider">
+          {{ t('article.references') }}
+        </h2>
+      </div>
+
+      <ol :lang="article.lang" class="article-sources-list m-0 mt-3 grid list-none gap-0.5 p-0">
+        <li v-for="(source, index) in article.sources" :key="source.url">
+          <a
+            :href="source.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="article-source-link group flex items-baseline gap-3 rounded-lg px-2.5 py-2 no-underline"
+          >
+            <span class="article-source-index shrink-0 font-mono text-xs tabular-nums">
+              {{ String(index + 1).padStart(2, '0') }}
+            </span>
+            <span class="article-source-title min-w-0 flex-1 wrap-anywhere text-sm leading-relaxed">
+              {{ source.title }}
+            </span>
+            <span class="article-source-host inline-flex shrink-0 items-center gap-1 font-mono text-xs">
+              <span>{{ formatSourceHost(source.url) }}</span>
+              <ArrowUpRight class="article-source-arrow h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </a>
         </li>
       </ol>
     </section>
@@ -20,12 +42,22 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowUpRight, Link2 } from 'lucide-vue-next'
 import type { BlogArticle } from '~/utils/articles'
 
 const props = defineProps<{ article: BlogArticle }>()
 const { t, locale } = useI18n()
 const readingProse = ref<HTMLElement | null>(null)
 const copyTimers = new Map<HTMLButtonElement, ReturnType<typeof setTimeout>>()
+
+function formatSourceHost(rawUrl: string) {
+  try {
+    return new URL(rawUrl).host.replace(/^www\./i, '')
+  }
+  catch {
+    return rawUrl.replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
+  }
+}
 
 function clearCopyTimers() {
   copyTimers.forEach(timer => clearTimeout(timer))
@@ -43,27 +75,44 @@ function addCodeCopyButtons() {
     button.type = 'button'
     button.className = 'article-code-copy'
     button.setAttribute('aria-label', t('article.copyCode'))
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    icon.setAttribute('viewBox', '0 0 24 24')
-    icon.setAttribute('fill', 'none')
-    icon.setAttribute('stroke', 'currentColor')
-    icon.setAttribute('stroke-width', '1.8')
-    icon.setAttribute('stroke-linecap', 'round')
-    icon.setAttribute('stroke-linejoin', 'round')
-    icon.setAttribute('aria-hidden', 'true')
-    const back = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    back.setAttribute('x', '8')
-    back.setAttribute('y', '8')
-    back.setAttribute('width', '12')
-    back.setAttribute('height', '12')
-    back.setAttribute('rx', '2')
-    const front = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-    front.setAttribute('d', 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2')
-    icon.append(back, front)
+    const createSvgIcon = (kind: 'copy' | 'check') => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('viewBox', '0 0 24 24')
+      svg.setAttribute('fill', 'none')
+      svg.setAttribute('stroke', 'currentColor')
+      svg.setAttribute('stroke-width', '2')
+      svg.setAttribute('stroke-linecap', 'round')
+      svg.setAttribute('stroke-linejoin', 'round')
+      svg.setAttribute('aria-hidden', 'true')
+      if (kind === 'check') {
+        const check = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        check.setAttribute('d', 'M20 6 9 17l-5-5')
+        svg.append(check)
+      }
+      else {
+        const back = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+        back.setAttribute('x', '8')
+        back.setAttribute('y', '8')
+        back.setAttribute('width', '12')
+        back.setAttribute('height', '12')
+        back.setAttribute('rx', '2')
+        const front = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        front.setAttribute('d', 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2')
+        svg.append(back, front)
+      }
+      return svg
+    }
+    let icon = createSvgIcon('copy')
     const label = document.createElement('span')
     label.setAttribute('aria-live', 'polite')
     label.textContent = t('common.copy')
     button.append(icon, label)
+
+    const setIcon = (kind: 'copy' | 'check') => {
+      const next = createSvgIcon(kind)
+      icon.replaceWith(next)
+      icon = next
+    }
 
     button.addEventListener('click', async () => {
       const previousTimer = copyTimers.get(button)
@@ -76,6 +125,7 @@ function addCodeCopyButtons() {
         await navigator.clipboard.writeText(code.textContent ?? '')
         label.textContent = t('common.copied')
         button.dataset.state = 'success'
+        setIcon('check')
       } catch {
         label.textContent = t('article.copyFailed')
         button.dataset.state = 'error'
@@ -85,13 +135,16 @@ function addCodeCopyButtons() {
           const timer = setTimeout(() => {
             label.textContent = t('common.copy')
             delete button.dataset.state
+            setIcon('copy')
             copyTimers.delete(button)
           }, 2000)
           copyTimers.set(button, timer)
         }
       }
     })
-    code.before(button)
+    const actionsSlot = code.closest('.md-terminal')?.querySelector<HTMLElement>('.md-terminal-actions')
+    if (actionsSlot) actionsSlot.append(button)
+    else code.before(button)
   })
 }
 
@@ -109,7 +162,9 @@ onBeforeUnmount(clearCopyTimers)
   display: block;
   height: auto;
   max-width: 100%;
+  border: 1px solid var(--article-border);
   border-radius: var(--ui-radius-inner);
+  box-shadow: var(--ui-shadow-sheet);
 }
 
 .md-prose .md-gallery {

@@ -1,12 +1,12 @@
 <template>
-  <div ref="page" class="library-page flex w-full flex-col gap-3" :style="{ '--library-width': railWidthCss(railWidth) }">
+  <div ref="page" class="library-page flex w-full flex-col gap-3" :style="{ '--library-width': railWidthCss(railWidth, 14) }">
     <h1 class="sr-only">{{ t(archive ? 'nav.archive' : 'nav.library') }}</h1>
     <aside class="library-tools contents min-w-0" :aria-label="t('nav.library')">
-      <RailResizeHandle v-model="railWidth" />
+      <RailResizeHandle v-model="railWidth" :min-rem="14" />
       <!-- 在最窄的本地侧栏给搜索框单独留一行，避免标签和新建按钮挤掉输入位置。 -->
-      <div class="library-search rail-actions sticky top-0 z-15 flex min-w-0 flex-wrap items-center justify-between gap-2 bg-canvas @max-4xl/blog-content:py-2 max-[52rem]:top-13">
+      <div class="library-search rail-actions sticky top-0 z-15 flex min-w-0 flex-wrap items-center justify-between gap-2 @max-4xl/blog-content:py-2 max-[52rem]:top-13">
         <!-- 同一文库的两种视图保留各自的静态地址，直接打开归档链接也能看到完整时间线。 -->
-        <nav class="library-views inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface p-0.5" :aria-label="t('library.view')">
+        <nav class="library-views inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface/85 p-0.5 backdrop-blur-md" :aria-label="t('library.view')">
           <NuxtLinkLocale
             v-for="view in views" :key="view.path"
             :to="{ path: view.path, query: route.query }"
@@ -18,8 +18,7 @@
         </nav>
         <label for="library-search" class="sr-only">{{ t('library.search') }}</label>
         <div
-          class="@container/search flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-full border border-border bg-surface px-3 transition-[border-color,background-color,box-shadow] duration-200 focus-within:border-border-strong focus-within:bg-canvas focus-within:shadow-[0_0_0_3px_var(--ui-hover-ring-fill),0_0_0_4px_var(--ui-hover-ring-edge)]"
-          :class="{ '@max-xs:order-last @max-xs:basis-full': canEdit }"
+          class="library-search-box @container/search flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-full border border-border bg-surface/85 px-3 backdrop-blur-md transition-[border-color,background-color,box-shadow] duration-200 focus-within:border-border-strong focus-within:bg-canvas focus-within:shadow-[0_0_0_3px_var(--ui-hover-ring-fill),0_0_0_4px_var(--ui-hover-ring-edge)] @max-xs/reading-rail:order-last @max-xs/reading-rail:basis-full"
           @click="searchInputRef?.focus()"
         >
           <Search :size="15" :stroke-width="1.8" class="shrink-0 text-ink-muted @max-[10rem]/search:hidden" aria-hidden="true" />
@@ -113,6 +112,20 @@ function clearSearch() {
 <style>
 .library-tools > .rail-resize-handle { display: none; }
 
+/* 窄屏吸顶筛选栏保持外层透明，仅内部悬浮胶囊接收点击，避免实心底色横切滚动卡片。 */
+.library-search {
+  pointer-events: none;
+}
+
+.library-search > * {
+  pointer-events: auto;
+}
+
+.library-views,
+.library-search-box {
+  box-shadow: var(--ui-shadow-control);
+}
+
 /* 内容区和详情页一样达到 56rem 才分栏，工作区还包含 3rem 的外置滚动条和间距。 */
 @media (width >= 59rem) {
   .blog-workspace:has(.library-page) {
@@ -136,7 +149,7 @@ function clearSearch() {
 
   .library-page {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--library-width, min(30%, 28rem));
+    grid-template-columns: minmax(0, 1fr) var(--library-width, clamp(14rem, 20%, 24rem));
     gap: .5rem;
   }
 
@@ -166,6 +179,12 @@ function clearSearch() {
 
   .library-search {
     position: static;
+    pointer-events: auto;
+  }
+
+  .library-views,
+  .library-search-box {
+    box-shadow: none;
   }
 }
 </style>

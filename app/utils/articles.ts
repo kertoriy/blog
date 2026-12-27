@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import { articleFiles } from './articleFiles'
 import { parseMarkdownDocument, type ParsedFrontmatter, type ParsedMarkdown, type TocHeading } from './markdown'
-import { countArticleWords } from './articleMetrics'
+import { countArticleWords, estimateArticleReadMinutes } from './articleMetrics'
 import { stripArticleImageBlocks } from './articleImageMarkdown'
 
 export interface BlogArticle {
@@ -10,6 +10,7 @@ export interface BlogArticle {
   title: string
   date: string
   tags: string[]
+  readMinutes: number
   readTime: string
   wordCount: number
   summary: string
@@ -39,17 +40,15 @@ function extractSummary(body: string): string {
   return plain.length > 110 ? `${plain.slice(0, 110)}…` : plain
 }
 
-function estimateReadTime(wordCount: number): string {
-  return `${Math.max(1, Math.ceil(wordCount / 300))} min`
-}
-
-// 构建时的文章和编辑预览使用同一套摘要、字数与阅读时长规则，不把自动推导的值写回文件。
+// 构建时的文章和编辑预览使用同一套摘要、字数与动态阅读时长规则，不把自动推导的值写回文件。
 export function createBlogArticle({ meta, body, html, headings }: ParsedMarkdown, previews?: BlogArticle['previews']): BlogArticle {
   const wordCount = countArticleWords(body)
+  const readMinutes = estimateArticleReadMinutes(body)
   return {
     ...meta,
     id: meta.slug,
-    readTime: meta.readTime || estimateReadTime(wordCount),
+    readMinutes,
+    readTime: `${readMinutes} min`,
     wordCount,
     summary: meta.summary.trim() || extractSummary(body),
     previews,

@@ -380,6 +380,16 @@
     "bullets": "Bulleted list",
     "ordered": "Numbered list",
     "quote": "Quote",
+    "callout": "Callout",
+    "calloutTitleHint": "Callout title (optional)",
+    "calloutRemove": "Convert to paragraph",
+    "callouts": {
+      "info": "Info",
+      "tip": "Tip",
+      "warning": "Warning",
+      "danger": "Danger",
+      "details": "Details"
+    },
     "code": "Code block",
     "undo": "Undo",
     "redo": "Redo",
@@ -411,6 +421,7 @@
     "friends": "{count} blog | {count} blogs",
     "tags": "{count} tag | {count} tags",
     "characters": "{count} characters",
+    "readMinutes": "{count} min read",
     "reads": "{count} reads",
     "days": "{count} day | {count} days"
   },

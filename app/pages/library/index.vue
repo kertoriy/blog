@@ -45,7 +45,7 @@
                   <span class="inline-flex items-center gap-3 whitespace-nowrap">
                     <span class="inline-flex items-center gap-1.5">
                       <Clock3 :size="12" class="shrink-0 opacity-80" aria-hidden="true" />
-                      <span>{{ card.readTime }}</span>
+                      <span>{{ t('count.readMinutes', { count: card.readMinutes }) }}</span>
                     </span>
                     <span class="inline-flex items-center gap-1.5" :title="t('library.readTotal', { count: n(getArticleReads(card.slug)) })">
                       <Eye :size="12" class="shrink-0 opacity-80" aria-hidden="true" />

@@ -18,7 +18,7 @@
       />
     </ReadingRail>
 
-    <NotesFeed v-if="displayNotes.length" :key="activeTag" :items="displayNotes" :filter="activeTag" />
+    <NotesFeed v-if="displayNotes.length" :key="activeTag" :items="displayNotes" :filter="activeTag" @select-tag="toggleTag" />
 
     <div v-else class="notes-empty flex w-full min-w-0 flex-col items-center justify-center rounded-card border border-dashed border-border py-14 text-center">
       <p class="m-0 text-sm font-medium text-ink">{{ t('notes.empty') }}</p>
@@ -35,6 +35,10 @@ import { noteTags, notes, type NoteItem, type NoteTag } from '~/utils/content'
 const { t } = useI18n()
 
 const activeTag = ref<'全部' | NoteTag>('全部')
+
+function toggleTag(tag: NoteTag) {
+  activeTag.value = activeTag.value === tag ? '全部' : tag
+}
 
 const tagOptions = computed(() => [
   { value: '全部' as const, name: t('common.all') },

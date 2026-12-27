@@ -1,43 +1,129 @@
-/* 正文单独使用中性色，亮暗模式共用同一套层级；阅读页与编辑器继承相同色板。 */
+/* 正文色彩与全站主题色板协调，兼顾深色与亮色下的清晰度与视觉层次；阅读页与编辑器共用。 */
 :is(.article-reader, .md-prose) {
-  --article-text: #c7c7c7;
-  --article-heading: #f2f2f2;
-  --article-muted: #a5a5a5;
-  --article-surface: #242424;
-  --article-tag: #282828;
-  --article-tag-text: #c2c2c2;
-  --article-tag-border: #383838;
-  --article-border: #414141;
-  --article-terminal: #1d1f21;
-  --article-terminal-bar: #292b2e;
-  --article-terminal-border: #3a3c40;
-  --article-terminal-ink: #e8e8e8;
-  --article-shadow: #ffffff;
-  --article-selection: rgb(200 200 200 / 0.25);
+  --article-text: #d5d2de;
+  --article-heading: #f7f6fb;
+  --article-muted: #9a94a8;
+  --article-link: var(--ui-accent-ink, #c59eff);
+  --article-link-underline: rgb(197 158 255 / 0.36);
+  --article-surface: #201d28;
+  --article-tag: rgb(145 71 255 / 0.14);
+  --article-tag-text: #c9a6ff;
+  --article-tag-border: rgb(145 71 255 / 0.28);
+  --article-shadow: #9147ff;
+  --article-shadow-near: 14%;
+  --article-shadow-far: 7%;
+  --article-border: #322d3e;
+  --article-inline-code-bg: #231f2e;
+  --article-inline-code-border: #342d45;
+  --article-inline-code-ink: #d4baff;
+  --article-quote-bg: linear-gradient(135deg, rgb(145 71 255 / 0.1) 0%, rgb(32 29 40 / 0.85) 100%);
+  --article-quote-border: rgb(145 71 255 / 0.2);
+  --article-quote-mark: rgb(197 158 255 / 0.18);
+  --article-quote-text: #c5bfd4;
+  --article-callout-info-bg: linear-gradient(135deg, rgb(145 71 255 / 0.14) 0%, rgb(30 26 40 / 0.86) 100%);
+  --article-callout-info-border: rgb(145 71 255 / 0.28);
+  --article-callout-info-accent: #c9a6ff;
+  --article-callout-info-badge: rgb(145 71 255 / 0.2);
+  --article-callout-tip-bg: linear-gradient(135deg, rgb(52 211 153 / 0.13) 0%, rgb(22 34 31 / 0.86) 100%);
+  --article-callout-tip-border: rgb(52 211 153 / 0.26);
+  --article-callout-tip-accent: #6ee7b7;
+  --article-callout-tip-badge: rgb(52 211 153 / 0.18);
+  --article-callout-warning-bg: linear-gradient(135deg, rgb(251 191 36 / 0.13) 0%, rgb(38 31 22 / 0.86) 100%);
+  --article-callout-warning-border: rgb(251 191 36 / 0.28);
+  --article-callout-warning-accent: #fcd34d;
+  --article-callout-warning-badge: rgb(251 191 36 / 0.18);
+  --article-callout-danger-bg: linear-gradient(135deg, rgb(251 113 133 / 0.13) 0%, rgb(40 23 28 / 0.86) 100%);
+  --article-callout-danger-border: rgb(251 113 133 / 0.28);
+  --article-callout-danger-accent: #fda4af;
+  --article-callout-danger-badge: rgb(251 113 133 / 0.18);
+  --article-callout-details-bg: rgb(32 29 40 / 0.88);
+  --article-callout-details-border: #353044;
+  --article-callout-details-accent: #d5d2de;
+  --article-callout-details-badge: rgb(255 255 255 / 0.08);
+  --article-terminal: #121118;
+  --article-terminal-bar: linear-gradient(180deg, #211f2b 0%, #1a1822 100%);
+  --article-terminal-border: rgb(255 255 255 / 0.08);
+  --article-terminal-frame: rgb(255 255 255 / 0.1);
+  --article-terminal-highlight: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --article-terminal-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.35);
+  --article-terminal-ink: #ebe9f5;
+  --article-terminal-muted: #9893ac;
+  --article-terminal-hover-bg: rgb(255 255 255 / 0.1);
+  --article-terminal-hover-border: rgb(255 255 255 / 0.16);
+  --article-terminal-success: #4ade80;
+  --article-terminal-selection: rgb(167 139 250 / 0.32);
+  --article-sources-hover-bg: rgb(145 71 255 / 0.1);
+  --article-selection: rgb(145 71 255 / 0.28);
 }
 
 :root[data-theme="light"] :is(.article-reader, .md-prose) {
-  --article-text: #414141;
-  --article-heading: #171717;
-  --article-muted: #666666;
-  --article-surface: #f5f5f5;
-  --article-tag: #f4f4f4;
-  --article-tag-text: #626262;
-  --article-tag-border: #e8e8e8;
-  --article-border: #dedede;
-  --article-shadow: #000000;
-  --article-selection: rgb(80 80 80 / 0.18);
+  --article-text: #2b2933;
+  --article-heading: #14121a;
+  --article-muted: #6b6678;
+  --article-link: var(--ui-accent-ink, #6a24d6);
+  --article-link-underline: rgb(130 56 245 / 0.32);
+  --article-surface: #f6f5fa;
+  --article-tag: #f4f0ff;
+  --article-tag-text: #6d35d8;
+  --article-tag-border: #e5dafc;
+  --article-shadow: #8238f5;
+  --article-shadow-near: 11%;
+  --article-shadow-far: 5%;
+  --article-border: #e4e1ec;
+  --article-inline-code-bg: #f4f1fa;
+  --article-inline-code-border: #e6dff5;
+  --article-inline-code-ink: #5b2db8;
+  --article-quote-bg: linear-gradient(135deg, rgb(130 56 245 / 0.055) 0%, rgb(246 245 250 / 0.82) 100%);
+  --article-quote-border: rgb(130 56 245 / 0.14);
+  --article-quote-mark: rgb(130 56 245 / 0.15);
+  --article-quote-text: #474159;
+  --article-callout-info-bg: linear-gradient(135deg, rgb(130 56 245 / 0.065) 0%, rgb(246 245 250 / 0.92) 100%);
+  --article-callout-info-border: rgb(130 56 245 / 0.18);
+  --article-callout-info-accent: #6d35d8;
+  --article-callout-info-badge: rgb(130 56 245 / 0.11);
+  --article-callout-tip-bg: linear-gradient(135deg, rgb(16 185 129 / 0.075) 0%, rgb(243 250 247 / 0.94) 100%);
+  --article-callout-tip-border: rgb(16 185 129 / 0.22);
+  --article-callout-tip-accent: #0f7a56;
+  --article-callout-tip-badge: rgb(16 185 129 / 0.13);
+  --article-callout-warning-bg: linear-gradient(135deg, rgb(245 158 11 / 0.085) 0%, rgb(253 249 240 / 0.94) 100%);
+  --article-callout-warning-border: rgb(245 158 11 / 0.26);
+  --article-callout-warning-accent: #b45309;
+  --article-callout-warning-badge: rgb(245 158 11 / 0.14);
+  --article-sources-hover-bg: rgb(130 56 245 / 0.055);
+  --article-callout-danger-bg: linear-gradient(135deg, rgb(244 63 94 / 0.075) 0%, rgb(254 244 246 / 0.94) 100%);
+  --article-callout-danger-border: rgb(244 63 94 / 0.22);
+  --article-callout-danger-accent: #be123c;
+  --article-callout-danger-badge: rgb(244 63 94 / 0.12);
+  --article-callout-details-bg: rgb(246 245 250 / 0.92);
+  --article-callout-details-border: #e4e1ec;
+  --article-callout-details-accent: #3d384a;
+  --article-callout-details-badge: rgb(107 102 120 / 0.12);
+  --article-terminal: #1c1d24;
+  --article-terminal-bar: linear-gradient(180deg, #2c2d37 0%, #24252f 100%);
+  --article-terminal-border: rgb(255 255 255 / 0.08);
+  --article-terminal-frame: rgb(20 18 32 / 0.16);
+  --article-terminal-highlight: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --article-terminal-shadow: 0 14px 32px -12px rgb(20 18 32 / 0.26), 0 2px 6px rgb(20 18 32 / 0.1);
+  --article-terminal-ink: #ebecf3;
+  --article-terminal-muted: #9a9dae;
+  --article-terminal-hover-bg: rgb(255 255 255 / 0.1);
+  --article-terminal-hover-border: rgb(255 255 255 / 0.18);
+  --article-terminal-success: #4ade80;
+  --article-terminal-selection: rgb(145 71 255 / 0.34);
+  --article-selection: rgb(130 56 245 / 0.18);
 }
 
 /* 阅读页输出带 md-* 类的 HTML，Tiptap 生成原生标签。两处共用同一套正文排版。 */
 .md-prose {
   --article-font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-  --article-paragraph-gap: 1em;
-  overflow-wrap: anywhere;
+  --article-paragraph-gap: 1.25em;
+  overflow-wrap: break-word;
   /* 优先使用本机的阅读字体，缺少首选中文字体时继续回退，无需下载字体后重排。 */
   font-family: "Inter", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 1rem;
-  line-height: 1.95;
+  line-height: 1.82;
+  letter-spacing: 0.01em;
+  text-autospace: normal;
   color: var(--article-text);
 }
 
@@ -45,22 +131,22 @@
 .md-prose :is(.md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6),
 .md-prose:where(.tiptap) :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
-  margin-block: 1.5rem 0.625rem;
+  margin-block: 1.75rem 0.75rem;
   scroll-margin-top: 1.5rem;
   font-family: inherit;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.45;
   letter-spacing: -0.01em;
   color: var(--article-heading);
   /* 保留编辑器里的空格与中文换行机会，阅读模式和编辑模式使用相同规则。 */
   white-space: pre-wrap;
   line-break: auto;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-wrap: balance;
 
   &:first-child { margin-block-start: 0; }
-  & + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: 1.125rem; }
-  & + p { margin-block-start: 0.625rem; }
+  & + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: 1.25rem; }
+  & + p { margin-block-start: 0.875rem; }
   & strong { color: inherit; font-weight: inherit; }
 }
 
@@ -68,24 +154,24 @@
 .md-prose :is(.md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6)::before,
 .md-prose:where(.tiptap) :is(h1, h2, h3, h4, h5, h6)::before {
   display: inline-grid;
-  min-width: 2.8em;
-  height: 2.45em;
+  min-width: 2.65em;
+  height: 2.25em;
   margin-inline-end: 0.875rem;
-  padding-inline: 0.4em;
+  padding-inline: 0.38em;
   place-items: center;
   border: 1px solid var(--article-tag-border);
-  border-radius: 0.5rem;
+  border-radius: 0.475rem;
   background: var(--article-tag);
-  /* 同色的两层浅影向右渐淡，与后面的标题保持一点呼吸空间。 */
+  /* 主题色的两层浅影向右渐淡，与后面的标题保持轻盈呼吸感。 */
   box-shadow:
-    0.3em 0 0 -0.07em color-mix(in srgb, var(--article-shadow) 8%, transparent),
-    0.6em 0 0 -0.15em color-mix(in srgb, var(--article-shadow) 4%, transparent);
+    0.28em 0 0 -0.07em color-mix(in srgb, var(--article-shadow) var(--article-shadow-near), transparent),
+    0.56em 0 0 -0.15em color-mix(in srgb, var(--article-shadow) var(--article-shadow-far), transparent);
   color: var(--article-tag-text);
-  font: 700 0.55em/1 var(--article-font-mono);
+  font: 700 0.54em/1 var(--article-font-mono);
   letter-spacing: 0;
   vertical-align: middle;
   /* 中文字形的视觉中心略高于行盒中心，按标签字号微调而不改变文本布局。 */
-  transform: translateY(-0.15em);
+  transform: translateY(-0.14em);
   pointer-events: none;
 }
 
@@ -96,52 +182,84 @@
 :is(.md-prose .md-h5, .md-prose:where(.tiptap) h5)::before { content: "H5" / ""; }
 :is(.md-prose .md-h6, .md-prose:where(.tiptap) h6)::before { content: "H6" / ""; }
 
-/* 主章节通过字号和留白建立节奏。 */
+/* 主章节通过克制字号与上留白建立节奏。 */
 :is(.md-prose .md-h1, .md-prose:where(.tiptap) h1) {
-  margin-block: clamp(2.125rem, 4.25cqi, 2.75rem) 1.125rem;
-  font-size: clamp(1.5rem, 1.2rem + 1.2cqi, 1.875rem);
-  font-weight: 750;
-  line-height: 1.35;
-  letter-spacing: -0.025em;
+  margin-block: clamp(2.25rem, 4cqi, 2.75rem) 1rem;
+  font-size: clamp(1.375rem, 1.2rem + 0.65cqi, 1.5625rem);
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
 }
 
-/* 小节沿用同一套标签，长标题按正文宽度自然换行。 */
+/* 小节沿用同一套轻量标记，长标题按正文宽度自然换行。 */
 :is(.md-prose .md-h2, .md-prose:where(.tiptap) h2) {
-  margin-block: clamp(2rem, 4cqi, 2.5rem) 0.875rem;
-  font-size: clamp(1.25rem, 1.08rem + 0.7cqi, 1.5rem);
-  font-weight: 700;
-  line-height: 1.4;
+  margin-block: clamp(1.875rem, 3.5cqi, 2.25rem) 0.875rem;
+  font-size: clamp(1.1875rem, 1.08rem + 0.45cqi, 1.3125rem);
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 :is(.md-prose .md-h3, .md-prose:where(.tiptap) h3) {
-  margin-block: 1.875rem 0.75rem;
-  font-size: clamp(1.125rem, 1.025rem + 0.4cqi, 1.25rem);
-  font-weight: 700;
+  margin-block: 1.625rem 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
 :is(.md-prose .md-h4, .md-prose:where(.tiptap) h4) {
-  margin-block: 1.625rem 0.625rem;
-  font-size: 1.125rem;
-  font-weight: 650;
+  margin-block: 1.5rem 0.625rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
 :is(.md-prose .md-h5, .md-prose:where(.tiptap) h5) {
-  margin-block: 1.5rem 0.5rem;
-  font-size: 1.0625rem;
-  font-weight: 650;
+  margin-block: 1.375rem 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--article-text);
 }
 
 :is(.md-prose .md-h6, .md-prose:where(.tiptap) h6) {
-  margin-block: 1.375rem 0.5rem;
-  font-size: 1rem;
-  font-weight: 650;
+  margin-block: 1.25rem 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--article-muted);
 }
 
 /* 两种模式的正文段落都直属根节点。列表和引用里的段落由各自容器控制留白。 */
 .md-prose > p {
   margin-block: var(--article-paragraph-gap);
+}
+
+/* 中文正文两端对齐，避免中英混排长词换行后在右侧留下大块锯齿空洞。 */
+:lang(zh) .md-prose > p {
+  text-align: justify;
+  text-justify: inter-ideograph;
+}
+
+@container blog-content (width < 32rem) {
+  .md-prose {
+    --article-paragraph-gap: 1.1em;
+    font-size: 0.9375rem;
+    line-height: 1.78;
+    letter-spacing: 0.005em;
+  }
+
+  .md-prose :is(.md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6)::before,
+  .md-prose:where(.tiptap) :is(h1, h2, h3, h4, h5, h6)::before {
+    min-width: 2.45em;
+    height: 2.1em;
+    margin-inline-end: 0.65rem;
+  }
+
+  :is(.md-prose .md-h1, .md-prose:where(.tiptap) h1) {
+    margin-block: 1.75rem 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  :is(.md-prose .md-h2, .md-prose:where(.tiptap) h2) {
+    margin-block: 1.5rem 0.625rem;
+    font-size: 1.125rem;
+  }
 }
 
 .md-prose > :first-child {
@@ -154,12 +272,150 @@
 }
 
 .md-prose :is(.md-quote, blockquote) {
+  position: relative;
+  min-height: 3.5rem;
+  margin-block: 1.5em;
+  overflow: hidden;
+  border: 1px solid var(--article-quote-border);
+  border-radius: var(--ui-radius-inner, 0.875rem);
+  padding: 1rem 2.75rem 1rem 1.35rem;
+  font-size: 0.95em;
+  line-height: 1.8;
+  color: var(--article-quote-text);
+  background: var(--article-quote-bg);
+}
+
+.md-prose :is(.md-quote, blockquote)::after {
+  content: "“" / "";
+  position: absolute;
+  top: 0.35rem;
+  right: 0.85rem;
+  color: var(--article-quote-mark);
+  font: 700 2.5rem/1 Georgia, "Times New Roman", serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+.md-prose :is(.md-quote, blockquote) > p {
+  margin-block: 0;
+}
+
+.md-prose :is(.md-quote, blockquote) > p + p {
+  margin-block-start: 0.65em;
+}
+
+/* 提示块（info / tip / warning / danger / details）：全圆角柔和语义卡片，无左侧竖条，读写共用。 */
+.md-prose .md-callout {
+  --callout-bg: var(--article-callout-info-bg);
+  --callout-border: var(--article-callout-info-border);
+  --callout-accent: var(--article-callout-info-accent);
+  --callout-badge: var(--article-callout-info-badge);
+  position: relative;
   margin-block: 1.25em;
-  border: 1px solid var(--article-border);
-  border-radius: 0.625rem;
-  padding: 0.75em 1em;
+  border: 1px solid var(--callout-border);
+  border-radius: var(--ui-radius-inner, 0.875rem);
+  padding: 0.625rem 0.95rem;
+  background: var(--callout-bg);
   color: var(--article-text);
-  background-color: var(--article-surface);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.md-prose .md-callout-tip {
+  --callout-bg: var(--article-callout-tip-bg);
+  --callout-border: var(--article-callout-tip-border);
+  --callout-accent: var(--article-callout-tip-accent);
+  --callout-badge: var(--article-callout-tip-badge);
+}
+
+.md-prose .md-callout-warning {
+  --callout-bg: var(--article-callout-warning-bg);
+  --callout-border: var(--article-callout-warning-border);
+  --callout-accent: var(--article-callout-warning-accent);
+  --callout-badge: var(--article-callout-warning-badge);
+}
+
+.md-prose .md-callout-danger {
+  --callout-bg: var(--article-callout-danger-bg);
+  --callout-border: var(--article-callout-danger-border);
+  --callout-accent: var(--article-callout-danger-accent);
+  --callout-badge: var(--article-callout-danger-badge);
+}
+
+.md-prose .md-callout-details {
+  --callout-bg: var(--article-callout-details-bg);
+  --callout-border: var(--article-callout-details-border);
+  --callout-accent: var(--article-callout-details-accent);
+  --callout-badge: var(--article-callout-details-badge);
+}
+
+.md-prose .md-callout-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--callout-accent);
+}
+
+.md-prose details.md-callout-details > summary.md-callout-title {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.md-prose details.md-callout-details > summary.md-callout-title::-webkit-details-marker {
+  display: none;
+}
+
+.md-prose .md-callout-icon {
+  display: inline-grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--callout-badge);
+  color: var(--callout-accent);
+  transition: transform 180ms ease;
+}
+
+.md-prose .md-callout-icon svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.md-prose details.md-callout-details[open] > summary .md-callout-icon {
+  transform: rotate(90deg);
+}
+
+.md-prose .md-callout-title-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.md-prose .md-callout-body {
+  margin-top: 0.35rem;
+  font-size: 0.9375rem;
+  line-height: 1.72;
+  color: var(--article-text);
+}
+
+.md-prose .md-callout-body > :first-child {
+  margin-block-start: 0;
+}
+
+.md-prose .md-callout-body > :last-child {
+  margin-block-end: 0;
+}
+
+.md-prose .md-callout-body p {
+  margin-block: 0.45em;
+}
+
+.md-prose .md-callout-body pre {
+  margin-block: 0.65em;
 }
 
 .md-prose ul {
@@ -171,101 +427,124 @@
 }
 
 .md-prose :is(ul, ol) {
-  margin-block: 1em;
-  padding-inline-start: 1.5em;
+  margin-block: 1.125em;
+  padding-inline-start: 1.625em;
+}
+
+.md-prose li::marker {
+  color: color-mix(in srgb, var(--article-link) 78%, var(--article-muted));
+  font-weight: 500;
 }
 
 .md-prose li + li,
 .md-prose :is(li, blockquote) > p + p {
-  margin-block-start: 0.375em;
+  margin-block-start: 0.5em;
 }
 
 .md-prose :is(.md-inline-code, code:not(pre code)) {
   /* 行内代码沿用段落的换行机会，只在整个片段首尾留白，避免长路径换行处溢出。 */
-  border-radius: 0.25rem;
-  padding: 0.1em 0.3em;
+  border: 1px solid var(--article-inline-code-border);
+  border-radius: 0.375rem;
+  padding: 0.12em 0.38em;
   font-family: var(--article-font-mono);
-  font-size: 0.9em;
+  font-size: 0.875em;
   line-height: 1;
-  color: var(--article-heading);
-  background-color: var(--article-surface);
+  color: var(--article-inline-code-ink);
+  background-color: var(--article-inline-code-bg);
 }
 
-.md-prose :is(.md-pre, pre) {
-  margin-block: 1.25em;
-  /* 长代码在块内横向滚动，编辑器也按原行显示，避免窄屏下两种模式的段落位置错开。 */
-  white-space: pre;
-  overflow-x: auto;
-  tab-size: 2;
+/* macOS / Apple 风格终端代码窗：读写共用，顶栏固定不随横向代码滚动漂移。 */
+.md-prose .md-terminal {
+  margin-block: 1.5em;
+  overflow: hidden;
+  border: 1px solid var(--article-terminal-frame);
   border-radius: 0.75rem;
-  border: 1px solid var(--article-terminal-border);
-  padding: 0;
-  font-family: var(--article-font-mono);
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--article-terminal-ink);
   background-color: var(--article-terminal);
+  box-shadow: var(--article-terminal-shadow);
 }
 
-/* 顶栏只是装饰，不参与复制或 Markdown 保存；横向滚动代码时仍固定在窗口左侧。 */
-.md-prose :is(.md-pre, pre)::before {
-  content: "";
-  position: sticky;
-  left: 0;
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
+.md-prose .md-callout-body .md-terminal {
+  margin-block: 0.75em;
+}
+
+.md-prose .md-terminal-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
   height: 2.375rem;
+  padding: 0 0.65rem 0 0.9rem;
   border-bottom: 1px solid var(--article-terminal-border);
-  background:
-    radial-gradient(circle, #ff5f57 0 4px, transparent 4.5px) 1rem center / 10px 10px no-repeat,
-    radial-gradient(circle, #febc2e 0 4px, transparent 4.5px) 2rem center / 10px 10px no-repeat,
-    radial-gradient(circle, #28c840 0 4px, transparent 4.5px) 3rem center / 10px 10px no-repeat,
-    var(--article-terminal-bar);
-  pointer-events: none;
+  background: var(--article-terminal-bar);
+  box-shadow: var(--article-terminal-highlight);
+  user-select: none;
+}
+
+.md-prose .md-terminal-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.md-prose .md-terminal-dots i {
+  display: block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.22);
+}
+
+.md-prose .md-terminal-dots i:nth-child(1) { background-color: #ff5f57; }
+.md-prose .md-terminal-dots i:nth-child(2) { background-color: #febc2e; }
+.md-prose .md-terminal-dots i:nth-child(3) { background-color: #28c840; }
+
+.md-prose .md-terminal-lang {
+  justify-self: center;
+  font-family: var(--article-font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--article-terminal-muted);
+}
+
+.md-prose .md-terminal-actions {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
 }
 
 .md-prose .article-code-copy {
-  /* 保持按钮紧凑，并让横向滚动时的吸附位置跟随按钮宽度。 */
-  --copy-button-width: 4.125rem;
-  position: sticky;
-  z-index: 1;
-  left: calc(100% - var(--copy-button-width) - 0.5rem);
-  right: 0.5rem;
-  float: right;
   display: inline-flex;
-  width: var(--copy-button-width);
-  height: 1.625rem;
+  height: 1.55rem;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  margin-top: -2rem;
-  padding: 0 0.25rem;
+  gap: 0.3rem;
+  padding: 0 0.55rem;
   border: 1px solid transparent;
-  border-radius: 0.375rem;
-  color: #c6c7ca;
+  border-radius: 0.4rem;
+  color: var(--article-terminal-muted);
   background: transparent;
-  font: 500 0.75rem/1 system-ui, sans-serif;
+  font: 500 0.72rem/1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   cursor: pointer;
-}
-
-.md-prose .article-code-copy[data-state="success"] {
-  --copy-button-width: 4.75rem;
-}
-
-.md-prose .article-code-copy[data-state="error"] {
-  --copy-button-width: 5.75rem;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .md-prose .article-code-copy:hover,
 .md-prose .article-code-copy:focus-visible {
-  border-color: rgb(255 255 255 / 0.16);
-  color: #fff;
-  background: rgb(255 255 255 / 0.08);
+  border-color: var(--article-terminal-hover-border);
+  color: var(--article-terminal-ink);
+  background: var(--article-terminal-hover-bg);
+}
+
+.md-prose .article-code-copy[data-state="success"] {
+  border-color: rgb(74 222 128 / 0.28);
+  color: var(--article-terminal-success);
+  background: rgb(74 222 128 / 0.12);
 }
 
 .md-prose .article-code-copy:focus-visible {
-  outline: 2px solid #c6c7ca;
+  outline: 2px solid var(--article-terminal-muted);
   outline-offset: 1px;
 }
 
@@ -274,9 +553,35 @@
 }
 
 .md-prose .article-code-copy svg {
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 0.8125rem;
+  height: 0.8125rem;
   flex: none;
+}
+
+.md-prose :is(.md-pre, pre) {
+  margin: 0;
+  /* 长代码在块内横向滚动，编辑器也按原行显示，避免窄屏下两种模式的段落位置错开。 */
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 2;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-family: var(--article-font-mono);
+  font-size: 0.84375rem;
+  line-height: 1.68;
+  letter-spacing: 0;
+  color: var(--article-terminal-ink);
+  background-color: transparent;
+}
+
+/* 兼容未包裹在 .md-terminal 中的独立 pre 标签。 */
+.md-prose > pre:not(.md-terminal pre) {
+  margin-block: 1.5em;
+  border: 1px solid var(--article-terminal-frame);
+  border-radius: 0.75rem;
+  background-color: var(--article-terminal);
+  box-shadow: var(--article-terminal-shadow);
 }
 
 /* Markdown 和 Tiptap 都把代码文本放在子元素里，内边距不进入可编辑文本。 */
@@ -285,20 +590,21 @@
   box-sizing: border-box;
   width: max-content;
   min-width: 100%;
-  padding: 0.875rem 1rem;
+  padding: 0.95rem 1.2rem 1.05rem;
   font: inherit;
 }
 
-/* 深色代码窗使用浅色选区，亮色主题的编辑器选区也能保持可辨。 */
+/* 深色苹果终端使用柔和紫调选区，亮暗主题下均清晰可辨。 */
+.md-prose .md-terminal ::selection,
 .md-prose pre ::selection,
 .new-article .tiptap pre ::selection {
-  background-color: rgb(255 255 255 / 0.24);
+  background-color: var(--article-terminal-selection);
 }
 
 .md-prose :is(.md-link, a) {
-  color: var(--article-heading);
+  color: var(--article-link);
   text-decoration-line: underline;
-  text-decoration-color: var(--article-muted);
+  text-decoration-color: var(--article-link-underline);
   text-underline-offset: 4px;
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -307,7 +613,7 @@
 
 @media (hover: hover) {
   .md-prose :is(.md-link, a):hover {
-    text-decoration-color: var(--article-heading);
+    text-decoration-color: var(--article-link);
   }
 }
 
@@ -321,10 +627,82 @@
 }
 
 .article-sources {
-  border-color: var(--article-border);
+  border-top: 1px dashed var(--article-border);
   color: var(--article-text);
 }
-.article-sources ol { color: var(--article-text); }
-.article-sources :is(h2, a) { color: var(--article-heading); }
-.article-sources a { text-decoration-color: var(--article-muted); }
-.article-sources a:hover { text-decoration-color: var(--article-heading); }
+
+.article-sources-head {
+  color: var(--article-muted);
+}
+
+.article-sources-head h2 {
+  color: var(--article-muted);
+}
+
+.article-sources-icon {
+  color: var(--article-muted);
+  opacity: 0.85;
+}
+
+.article-sources-list {
+  margin-inline: -0.625rem;
+}
+
+.article-source-link {
+  color: var(--article-text);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.article-source-index {
+  color: var(--article-muted);
+  opacity: 0.72;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.article-source-title {
+  color: var(--article-text);
+  transition: color 150ms ease;
+}
+
+.article-source-host {
+  color: var(--article-muted);
+  opacity: 0.78;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.article-source-arrow {
+  transition: transform 150ms ease;
+}
+
+@media (hover: hover) {
+  .article-source-link:hover {
+    background-color: var(--article-sources-hover-bg);
+  }
+
+  .article-source-link:hover .article-source-index,
+  .article-source-link:hover .article-source-title,
+  .article-source-link:hover .article-source-host {
+    color: var(--article-link);
+    opacity: 1;
+  }
+
+  .article-source-link:hover .article-source-arrow {
+    transform: translate(1.5px, -1.5px);
+  }
+}
+
+.article-source-link:focus-visible {
+  outline: 2px solid var(--article-link);
+  outline-offset: 2px;
+}
+
+@container blog-content (width < 480px) {
+  .article-source-link {
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+  }
+
+  .article-source-host {
+    padding-left: 1.75rem;
+  }
+}

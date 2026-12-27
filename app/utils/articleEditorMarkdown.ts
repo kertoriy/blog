@@ -1,9 +1,296 @@
-import { Node, type EditorEvents, type JSONContent } from '@tiptap/vue-3'
+import { Node, VueNodeViewRenderer, type EditorEvents, type JSONContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import ImageExtension from '@tiptap/extension-image'
+import ArticleCalloutView from '~/components/ArticleCalloutView.vue'
+import ArticleCodeBlockView from '~/components/ArticleCodeBlockView.vue'
+import { calloutFenceFor, isCalloutKind, matchCalloutBlock, type CalloutKind } from '~/utils/articleCallout'
 
 type ArticleEditor = EditorEvents['update']['editor']
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    articleCallout: {
+      setCallout: (kind?: CalloutKind, title?: string) => ReturnType
+      toggleCallout: (kind?: CalloutKind) => ReturnType
+    }
+  }
+}
+
+const CALLOUT_ENTER_RE = /^:{3,}[ \t]*(info|tip|warning|danger|details)(?:[ \t]+(.+?))?[ \t]*$/i
+const CALLOUT_CLOSE_RE = /^:{3,}[ \t]*$/
+
+// Vue / VitePress 风格提示块节点（::: info / tip / warning / danger / details），读写往返无损。
+const ArticleCallout = Node.create({
+  name: 'articleCallout',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+
+  addAttributes() {
+    return {
+      kind: {
+        default: 'tip',
+        parseHTML: element => {
+          const value = element.getAttribute('data-callout')
+          return isCalloutKind(value) ? value : 'tip'
+        },
+        renderHTML: attrs => ({ 'data-callout': attrs.kind })
+      },
+      title: {
+        default: '',
+        parseHTML: element => element.getAttribute('data-title') ?? '',
+        renderHTML: attrs => (attrs.title ? { 'data-title': attrs.title } : {})
+      }
+    }
+  },
+
+  parseHTML() {
+    return [
+      { tag: 'div[data-callout]' },
+      { tag: 'details[data-callout]' }
+    ]
+  },
+
+  renderHTML({ node }) {
+    const kind = isCalloutKind(node.attrs.kind) ? node.attrs.kind : 'tip'
+    return ['div', {
+      class: `md-callout md-callout-${kind}`,
+      'data-callout': kind,
+      ...(node.attrs.title ? { 'data-title': node.attrs.title } : {})
+    }, 0]
+  },
+
+  addNodeView() {
+    return VueNodeViewRenderer(ArticleCalloutView)
+  },
+
+  addCommands() {
+    return {
+      setCallout: (kind: CalloutKind = 'tip', title = '') => ({ state, commands }) => {
+        if (state.selection.$from.depth >= 1) {
+          for (let d = state.selection.$from.depth; d > 0; d--) {
+            if (state.selection.$from.node(d).type.name === this.name) {
+              return commands.updateAttributes(this.name, { kind })
+            }
+          }
+        }
+        return commands.wrapIn(this.name, { kind, title })
+      },
+      toggleCallout: (kind: CalloutKind = 'tip') => ({ state, commands }) => {
+        for (let d = state.selection.$from.depth; d > 0; d--) {
+          const ancestor = state.selection.$from.node(d)
+          if (ancestor.type.name === this.name) {
+            if (ancestor.attrs.kind === kind) return commands.lift(this.name)
+            return commands.updateAttributes(this.name, { kind })
+          }
+        }
+        return commands.wrapIn(this.name, { kind, title: '' })
+      }
+    }
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => {
+        const { state } = this.editor
+        const { $from, empty } = state.selection
+        if (!empty) return false
+
+        // 在顶层段落输入 `:::tip` 或 `:::warning 自定义标题` 后按回车，直接转换成提示块。
+        if ($from.parent.type.name === 'paragraph' && $from.depth === 1) {
+          const match = $from.parent.textContent.match(CALLOUT_ENTER_RE)
+          if (match) {
+            const kind = match[1]!.toLowerCase() as CalloutKind
+            const title = (match[2] ?? '').trim()
+            const start = $from.before(1)
+            const end = $from.after(1)
+            const callout = this.type.create({ kind, title }, state.schema.nodes.paragraph!.create())
+            return this.editor.chain()
+              .command(({ tr }) => {
+                tr.replaceWith(start, end, callout)
+                return true
+              })
+              .setTextSelection(start + 2)
+              .run()
+          }
+        }
+
+        // 在提示块内：支持 `:::` 回车结束跳出、`:::类型 标题` 回车就地切换，以及末行空段二次回车跳出。
+        for (let d = $from.depth; d > 0; d--) {
+          if ($from.node(d).type.name !== this.name) continue
+          if ($from.depth !== d + 1 || $from.parent.type.name !== 'paragraph') return false
+          const calloutNode = $from.node(d)
+          const calloutPos = $from.before(d)
+          const lineText = $from.parent.textContent
+
+          // 块内输入 `:::warning 标题` 并回车：就地切换提示块类型与标题，清空该指令行。
+          const switchMatch = lineText.match(CALLOUT_ENTER_RE)
+          if (switchMatch) {
+            const nextKind = switchMatch[1]!.toLowerCase() as CalloutKind
+            const nextTitle = (switchMatch[2] ?? '').trim()
+            const lineStart = $from.start($from.depth)
+            const lineEnd = $from.end($from.depth)
+            return this.editor.chain()
+              .command(({ tr }) => {
+                tr.setNodeMarkup(calloutPos, undefined, {
+                  ...calloutNode.attrs,
+                  kind: nextKind,
+                  title: nextTitle || calloutNode.attrs.title
+                })
+                tr.delete(lineStart, lineEnd)
+                return true
+              })
+              .setTextSelection(lineStart)
+              .run()
+          }
+
+          // 块内输入 `:::` 并回车：立即结束提示块并跳到下方正文（对齐 VitePress 书写习惯）。
+          if (CALLOUT_CLOSE_RE.test(lineText)) {
+            const lineBefore = $from.before($from.depth)
+            const lineAfter = $from.after($from.depth)
+            const lineStart = $from.start($from.depth)
+            const lineEnd = $from.end($from.depth)
+            const target = calloutNode.childCount > 1
+              ? $from.after(d) - (lineAfter - lineBefore) + 1
+              : $from.after(d) - (lineEnd - lineStart) + 1
+            return this.editor.chain()
+              .command(({ tr }) => {
+                if (calloutNode.childCount > 1) {
+                  tr.delete(lineBefore, lineAfter)
+                  tr.insert(target - 1, state.schema.nodes.paragraph!.create())
+                }
+                else {
+                  tr.delete(lineStart, lineEnd)
+                  tr.insert(target - 1, state.schema.nodes.paragraph!.create())
+                }
+                return true
+              })
+              .setTextSelection(target)
+              .run()
+          }
+
+          const isLastChild = $from.index(d) === calloutNode.childCount - 1
+          const isEmptyParagraph = $from.parent.content.size === 0
+          if (isLastChild && isEmptyParagraph && calloutNode.childCount > 1) {
+            const emptyStart = $from.before($from.depth)
+            const emptyEnd = $from.after($from.depth)
+            const insertPos = $from.after(d) - (emptyEnd - emptyStart)
+            return this.editor.chain()
+              .command(({ tr }) => {
+                tr.delete(emptyStart, emptyEnd)
+                tr.insert(insertPos, state.schema.nodes.paragraph!.create())
+                return true
+              })
+              .setTextSelection(insertPos + 1)
+              .run()
+          }
+          return this.editor.commands.splitBlock()
+        }
+        return false
+      },
+      Backspace: () => {
+        const { state } = this.editor
+        const { $from, empty } = state.selection
+        if (!empty || $from.parentOffset !== 0) return false
+
+        // 1. 光标位于提示块第一行开头：空块直接删除，有内容则拆掉提示块外壳还原为普通段落。
+        for (let d = $from.depth; d > 0; d--) {
+          if ($from.node(d).type.name !== this.name) continue
+          if ($from.depth !== d + 1 || !$from.parent.isTextblock) return false
+          const calloutNode = $from.node(d)
+          if ($from.index(d) !== 0) return false
+          const calloutPos = $from.before(d)
+          const calloutEnd = $from.after(d)
+          const isSingleEmpty = calloutNode.childCount === 1
+            && $from.parent.type.name === 'paragraph'
+            && $from.parent.content.size === 0
+
+          if (isSingleEmpty && state.doc.childCount > 1) {
+            return this.editor.chain()
+              .command(({ tr }) => {
+                tr.delete(calloutPos, calloutEnd)
+                return true
+              })
+              .setTextSelection(Math.max(1, calloutPos - 1))
+              .run()
+          }
+
+          return this.editor.chain()
+            .command(({ tr }) => {
+              tr.replaceWith(calloutPos, calloutEnd, calloutNode.content)
+              return true
+            })
+            .setTextSelection(calloutPos + 1)
+            .run()
+        }
+
+        // 2. 光标位于提示块紧邻的下一行开头：若上方提示块为空，直接删掉该空提示块。
+        if ($from.depth === 1 && $from.index(0) > 0) {
+          const prevNode = state.doc.child($from.index(0) - 1)
+          const isEmptyCallout = prevNode.type.name === this.name
+            && prevNode.childCount === 1
+            && prevNode.firstChild?.type.name === 'paragraph'
+            && prevNode.firstChild.content.size === 0
+          if (isEmptyCallout) {
+            const prevEnd = $from.before(1)
+            const prevStart = prevEnd - prevNode.nodeSize
+            return this.editor.chain()
+              .command(({ tr }) => {
+                tr.delete(prevStart, prevEnd)
+                return true
+              })
+              .setTextSelection(prevStart + 1)
+              .run()
+          }
+        }
+        return false
+      }
+    }
+  },
+
+  markdownTokenName: 'articleCallout',
+
+  markdownTokenizer: {
+    name: 'articleCallout',
+    level: 'block',
+    start: (src: string) => {
+      const match = src.match(/^:{3,}[ \t]+(?:info|tip|warning|danger|details)(?:[ \t]+.*)?$/im)
+      return match?.index ?? -1
+    },
+    tokenize(src: string, _tokens, lexer) {
+      const parsed = matchCalloutBlock(src)
+      if (!parsed) return undefined
+      return {
+        type: 'articleCallout',
+        raw: parsed.raw,
+        kind: parsed.kind,
+        title: parsed.title,
+        tokens: parsed.body ? lexer.blockTokens(parsed.body) : []
+      }
+    }
+  },
+
+  parseMarkdown(token, helpers) {
+    const kind = isCalloutKind(token.kind) ? token.kind : 'tip'
+    const title = typeof token.title === 'string' ? token.title : ''
+    const children = helpers.parseChildren(token.tokens ?? [])
+    return helpers.createNode(
+      'articleCallout',
+      { kind, title },
+      children.length ? children : [{ type: 'paragraph' }]
+    )
+  },
+
+  renderMarkdown(node, helpers) {
+    const kind = isCalloutKind(node.attrs?.kind) ? node.attrs.kind : 'tip'
+    const title = typeof node.attrs?.title === 'string' ? node.attrs.title.replace(/[\r\n]+/g, ' ').trim() : ''
+    const inner = helpers.renderChildren(node.content ?? [], '\n\n').trim()
+    const fence = calloutFenceFor(inner)
+    const header = title ? `${fence} ${kind} ${title}` : `${fence} ${kind}`
+    return inner ? `${header}\n${inner}\n${fence}` : `${header}\n\n${fence}`
+  }
+})
 
 // 未被富文本支持的块（例如表格、Studio 布局标记）仍可在正文中直接修改。
 // 用文本节点保留字符，既不执行其中的 HTML，也不让转换器吞掉注释或转义布局参数。
@@ -18,9 +305,27 @@ const ArticleText = Node.create({
   renderMarkdown: node => node.content?.map(child => child.text).join('') ?? ''
 })
 
+// 复用 StarterKit 原生 CodeBlock 的输入规则与 Markdown 往返，只替换视图层为 macOS 终端组件。
+const starterCodeBlock = StarterKit.config.addExtensions?.call({ options: {} } as never)
+  ?.find(ext => ext.name === 'codeBlock') as typeof Node | undefined
+
+const ArticleCodeBlock = starterCodeBlock
+  ? starterCodeBlock.extend({
+      addNodeView() {
+        return VueNodeViewRenderer(ArticleCodeBlockView)
+      }
+    })
+  : null
+
 export const articleEditorExtensions = [
-  StarterKit.configure({ link: { openOnClick: false }, trailingNode: { notAfter: ['heading'] } }),
+  StarterKit.configure({
+    codeBlock: ArticleCodeBlock ? false : undefined,
+    link: { openOnClick: false },
+    trailingNode: { notAfter: ['heading'] }
+  }),
+  ...(ArticleCodeBlock ? [ArticleCodeBlock] : []),
   ImageExtension.configure({ HTMLAttributes: { class: 'md-image' } }),
+  ArticleCallout,
   ArticleText,
   Markdown
 ]

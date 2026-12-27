@@ -1,4 +1,5 @@
 import { readArticleGalleryBlock, readArticleImageBlock, readArticleImageTextBlock } from './articleImageMarkdown.ts'
+import { CALLOUT_OPEN_RE, calloutIconSvg, defaultCalloutTitle, readCalloutLines } from './articleCallout.ts'
 import { parse as parseYaml } from 'yaml'
 
 export interface TocHeading {
@@ -168,7 +169,7 @@ export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: 
   return { meta, body }
 }
 
-export function renderMarkdown(markdown: string, options: { preserveLineBreaks?: boolean, belowTitle?: boolean } = {}): { html: string, headings: TocHeading[] } {
+export function renderMarkdown(markdown: string, options: { preserveLineBreaks?: boolean, belowTitle?: boolean, lang?: string } = {}): { html: string, headings: TocHeading[] } {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   const blocks: string[] = []
   const headings: TocHeading[] = []
@@ -189,6 +190,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
     const fence = line.match(codeFence)
     if (fence) {
       const lang = fence[1] || 'text'
+      const displayLang = lang === 'text' ? 'terminal' : lang
       const codeLines: string[] = []
       i++
       while (i < lines.length && !(lines[i] ?? '').startsWith('```')) {
@@ -197,7 +199,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       }
       i++ // skip closing ```
       blocks.push(
-        `<pre class="md-pre" data-lang="${escapeHtml(lang)}"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`
+        `<div class="md-terminal" data-lang="${escapeHtml(lang)}"><div class="md-terminal-bar"><span class="md-terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="md-terminal-lang">${escapeHtml(displayLang)}</span><div class="md-terminal-actions"></div></div><pre class="md-pre" data-lang="${escapeHtml(lang)}"><code>${escapeHtml(codeLines.join('\n'))}</code></pre></div>`
       )
       continue
     }
@@ -248,6 +250,31 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
         i++
         continue
       }
+    }
+
+    // Vue / VitePress 风格提示块（::: info / tip / warning / danger / details）
+    const callout = readCalloutLines(lines, i)
+    if (callout) {
+      const titleText = callout.title || defaultCalloutTitle(callout.kind, options.lang)
+      const inner = renderMarkdown(callout.bodyLines.join('\n'), {
+        preserveLineBreaks: options.preserveLineBreaks,
+        belowTitle: options.belowTitle,
+        lang: options.lang
+      }).html
+      const icon = `<span class="md-callout-icon" aria-hidden="true">${calloutIconSvg[callout.kind]}</span>`
+      const label = `<span class="md-callout-title-text">${renderInline(titleText)}</span>`
+      if (callout.kind === 'details') {
+        blocks.push(
+          `<details class="md-callout md-callout-details" data-callout="details"><summary class="md-callout-title">${icon}${label}</summary><div class="md-callout-body">${inner}</div></details>`
+        )
+      }
+      else {
+        blocks.push(
+          `<div class="md-callout md-callout-${callout.kind}" data-callout="${callout.kind}"><p class="md-callout-title">${icon}${label}</p><div class="md-callout-body">${inner}</div></div>`
+        )
+      }
+      i += callout.consumed
+      continue
     }
 
     // Horizontal rule
@@ -311,6 +338,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       i < lines.length
       && (lines[i] ?? '').trim()
       && !codeFence.test(lines[i] ?? '')
+      && !CALLOUT_OPEN_RE.test(lines[i] ?? '')
       && !(lines[i] ?? '').startsWith('>')
       && !/^(#{1,6})[ \t]+\S/.test(lines[i] ?? '')
       && !/^[-*]\s+/.test(lines[i] ?? '')
@@ -344,6 +372,6 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
 
 export function parseMarkdownDocument(raw: string): ParsedMarkdown {
   const { meta, body } = parseFrontmatter(raw)
-  const { html, headings } = renderMarkdown(body, { belowTitle: true })
+  const { html, headings } = renderMarkdown(body, { belowTitle: true, lang: meta.lang })
   return { meta, body, html, headings }
 }

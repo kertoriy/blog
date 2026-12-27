@@ -96,6 +96,18 @@ const gradient = computed(() => {
   .stats-panel { display: flex; }
 }
 
+/* 8:2 等较窄右栏下收紧统计面板内边距与指标字号，避免三位以上数字拥挤换行。 */
+@container reading-rail (width < 17rem) {
+  .stats-panel {
+    gap: 0.875rem;
+    padding: 0.75rem;
+  }
+
+  .stats-panel dd {
+    font-size: 0.875rem;
+  }
+}
+
 /* 矮屏下用两列展示标签分布，减少统计卡片的占用高度。 */
 @media (height < 52rem) {
   @container reading-rail (width >= 21rem) {

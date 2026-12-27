@@ -15,27 +15,55 @@
     <!-- 右侧 2×2 卡片网格：Header + 回到顶部按钮 / Content + 外置 1:1 自定义滚动条 -->
     <div class="blog-workspace gap-1 min-w-0" :style="{ '--source-width': pageRailWidth }">
       <header class="blog-topbar flex items-center justify-between gap-3 min-w-0">
-        <div class="blog-topbar-left flex items-center gap-2 min-w-0">
+        <div class="blog-topbar-left flex items-center gap-1.5 min-w-0">
           <button
             ref="menuTrigger"
             type="button"
-            class="blog-icon-btn blog-mobile-trigger place-items-center rounded-[9px] cursor-pointer"
+            class="blog-icon-btn blog-mobile-trigger min-h-8 min-w-8 place-items-center rounded-full cursor-pointer"
             :aria-label="t('shell.open')"
             aria-controls="blog-drawer"
             :aria-expanded="menuOpen"
             @click="openMenu"
           >
-            <PanelLeftOpen :size="17" :stroke-width="1.75" aria-hidden="true" />
+            <PanelLeftOpen :size="16" :stroke-width="1.75" aria-hidden="true" />
           </button>
 
-          <nav class="blog-breadcrumb flex items-center gap-1.75 min-w-0 text-[13px] whitespace-nowrap overflow-hidden" :aria-label="t('shell.breadcrumb')">
-            <NuxtLinkLocale to="/" class="blog-breadcrumb-root" :class="{ 'max-sm:hidden': readingSlug }">{{ siteConfig.name }}</NuxtLinkLocale>
-            <span class="blog-breadcrumb-sep select-none" :class="{ 'max-sm:hidden': readingSlug }" aria-hidden="true">/</span>
-            <template v-if="breadcrumb.parent">
-              <NuxtLinkLocale :to="breadcrumb.parent.to" class="blog-breadcrumb-root">{{ breadcrumb.parent.label }}</NuxtLinkLocale>
-              <span class="blog-breadcrumb-sep select-none" aria-hidden="true">/</span>
-            </template>
-            <span class="blog-breadcrumb-current overflow-hidden">{{ breadcrumb.current }}</span>
+          <nav class="blog-breadcrumb min-w-0" :aria-label="t('shell.breadcrumb')">
+            <ol class="blog-breadcrumb-track m-0 inline-flex h-8 max-w-full min-w-0 list-none items-center rounded-full p-0.5 text-[12.5px] whitespace-nowrap">
+              <li class="inline-flex shrink-0 items-center" :class="{ 'max-sm:hidden': readingSlug }">
+                <NuxtLinkLocale
+                  to="/"
+                  class="blog-breadcrumb-link inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-ink-muted"
+                  :title="siteConfig.name"
+                >
+                  <House :size="13" :stroke-width="1.85" class="blog-breadcrumb-home-icon shrink-0" aria-hidden="true" />
+                  <span class="max-md:hidden">{{ siteConfig.name }}</span>
+                </NuxtLinkLocale>
+              </li>
+              <li class="inline-flex shrink-0 items-center" :class="{ 'max-sm:hidden': readingSlug }" aria-hidden="true">
+                <ChevronRight :size="12" :stroke-width="1.85" class="blog-breadcrumb-sep mx-0.5" />
+              </li>
+              <template v-if="breadcrumb.parent">
+                <li class="inline-flex shrink-0 items-center">
+                  <NuxtLinkLocale
+                    :to="breadcrumb.parent.to"
+                    class="blog-breadcrumb-link inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-ink-secondary"
+                  >
+                    <span>{{ breadcrumb.parent.label }}</span>
+                  </NuxtLinkLocale>
+                </li>
+                <li class="inline-flex shrink-0 items-center" aria-hidden="true">
+                  <ChevronRight :size="12" :stroke-width="1.85" class="blog-breadcrumb-sep mx-0.5" />
+                </li>
+              </template>
+              <li class="inline-flex min-w-0 items-center">
+                <span aria-current="page" class="blog-breadcrumb-current inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5">
+                  <component :is="breadcrumb.icon" v-if="breadcrumb.icon" :size="13" :stroke-width="1.85" class="blog-breadcrumb-current-icon shrink-0" aria-hidden="true" />
+                  <span v-else class="blog-breadcrumb-dot size-1.5 shrink-0 rounded-full" aria-hidden="true" />
+                  <span class="truncate">{{ breadcrumb.current }}</span>
+                </span>
+              </li>
+            </ol>
           </nav>
         </div>
 
@@ -174,7 +202,23 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowUp, Gauge, Languages, MemoryStick, PanelLeftOpen } from 'lucide-vue-next'
+import type { Component } from 'vue'
+import {
+  ArrowUp,
+  BookOpen,
+  ChevronRight,
+  Compass,
+  Feather,
+  FilePenLine,
+  FileText,
+  Gauge,
+  HeartHandshake,
+  House,
+  Languages,
+  MemoryStick,
+  NotebookPen,
+  PanelLeftOpen
+} from 'lucide-vue-next'
 import { usePageRailWidth } from '~/composables/usePageRailWidth'
 import { articles } from '~/utils/articles'
 import { sheetPagePath, sheetScrollKey } from '~/utils/sheetScroll'
@@ -231,17 +275,31 @@ const pageTitleKeys: Record<string, string> = {
   'library-new': 'library.newArticle', 'library-edit-slug': 'editor.editArticle'
 }
 
+const pageIcons: Record<string, Component> = {
+  library: BookOpen,
+  archive: BookOpen,
+  notes: NotebookPen,
+  sites: Compass,
+  friends: HeartHandshake,
+  about: Feather,
+  'library-slug': FileText,
+  'library-new': FilePenLine,
+  'library-edit-slug': FilePenLine
+}
+
 const breadcrumb = computed(() => {
   // 使用不含语言后缀的路由名，避免语言前缀被误当成栏目或文章名。
   const name = String(routeBaseName(route) ?? '')
+  const icon = pageIcons[name] ?? null
   if (name === 'library-slug' || name === 'library-edit-slug') {
     const found = articles.find(item => item.slug === route.params.slug)
     return {
       parent: { label: t('nav.library'), to: '/library' },
-      current: found?.title ?? String(route.params.slug)
+      current: found?.title ?? String(route.params.slug),
+      icon
     }
   }
-  return { parent: null, current: t(pageTitleKeys[name] ?? 'nav.page') }
+  return { parent: null, current: t(pageTitleKeys[name] ?? 'nav.page'), icon }
 })
 
 const isScrolled = computed(() => scrollTop.value > 32)
@@ -564,7 +622,7 @@ onBeforeUnmount(() => {
   grid-column: 1;
   grid-row: 1;
   height: 44px;
-  padding: 0 7px 0 18px;
+  padding: 0 6px;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-panel);
   background: var(--ui-canvas);
@@ -609,28 +667,49 @@ onBeforeUnmount(() => {
   color: var(--ui-ink-secondary);
 }
 
-.blog-breadcrumb {
-  color: var(--ui-ink-muted);
-  text-overflow: ellipsis;
+.blog-breadcrumb-track {
+  border: 1px solid color-mix(in srgb, var(--ui-border) 85%, transparent);
+  background-color: var(--ui-surface-subtle);
+  transition: background-color 200ms ease, border-color 200ms ease;
 }
 
-.blog-breadcrumb-root {
-  color: var(--ui-ink-muted);
-  transition: color 130ms ease;
+.blog-breadcrumb-link {
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.blog-breadcrumb-root:hover {
+.blog-breadcrumb-link:hover {
+  background-color: color-mix(in srgb, var(--ui-canvas) 75%, transparent);
   color: var(--ui-ink);
+}
+
+.blog-breadcrumb-home-icon {
+  color: var(--ui-ink-muted);
+  transition: color 150ms ease;
+}
+
+.blog-breadcrumb-link:hover .blog-breadcrumb-home-icon {
+  color: var(--ui-accent-ink);
 }
 
 .blog-breadcrumb-sep {
-  color: var(--ui-border-strong);
+  color: color-mix(in srgb, var(--ui-ink-muted) 52%, transparent);
 }
 
 .blog-breadcrumb-current {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 18%, var(--ui-border));
+  background-color: var(--ui-canvas);
   color: var(--ui-ink);
   font-weight: 550;
-  text-overflow: ellipsis;
+  box-shadow: var(--ui-shadow-control);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.blog-breadcrumb-current-icon {
+  color: var(--ui-accent-ink);
+}
+
+.blog-breadcrumb-dot {
+  background-color: var(--ui-accent);
 }
 
 .blog-topbar-right {
@@ -941,10 +1020,10 @@ onBeforeUnmount(() => {
     top: 4px;
     z-index: 20;
     height: 44px;
-    padding: 0 7px 0 10px;
+    padding: 0 6px;
   }
   .blog-sheet {
-    overflow: visible;
+    overflow: clip;
     scrollbar-width: auto;
   }
   .blog-sheet-overlay-host {
