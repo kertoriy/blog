@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./article-prose.css";
+@import "./blog-shell.css";
 
 @theme inline {
   --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
