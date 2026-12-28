@@ -39,8 +39,8 @@
           <div class="blog-live-badge inline-flex min-h-9 flex-wrap items-center gap-2 px-3.5 py-1.5 text-xs rounded-full border-border/75 border tabular-nums text-ink-secondary backdrop-blur-md" :aria-label="t('home.status')">
             <span class="blog-live-pulse size-2 rounded-full bg-accent" aria-hidden="true" />
             <span>{{ t('home.running') }}</span>
-            <strong v-if="ready" class="font-semibold text-ink">
-              {{ t('count.days', uptime.days) }} {{ pad2(uptime.hours) }}:{{ pad2(uptime.minutes) }}:{{ pad2(uptime.seconds) }}
+            <strong v-if="uptime" class="font-semibold text-ink">
+              {{ t('count.days', uptime.days) }} {{ uptime.clock }}
             </strong>
             <strong v-else class="font-semibold text-ink">{{ t('home.calculating') }}</strong>
           </div>
@@ -57,38 +57,35 @@
           </h2>
         </header>
 
-        <HomeStatsCharts :daily-views="dailyViews">
-          <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-sm/blog-content:px-3">
+        <HomeStatsCharts :daily="daily" :hourly="hourly" :loading="loading">
+          <div
+            v-for="item in trafficCards"
+            :key="item.key"
+            class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-sm/blog-content:px-3"
+          >
             <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
-              <span>{{ t('home.totalViews') }}</span>
-              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><Eye :size="16" aria-hidden="true" /></span>
+              <span>{{ item.label }}</span>
+              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><component :is="item.icon" :size="16" aria-hidden="true" /></span>
             </div>
             <p class="blog-stat-value m-0 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl @max-[360px]/blog-content:text-xl">
-              {{ n(views) }}<span class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ t('unit.views', views) }}</span>
+              {{ item.value }}<span v-if="item.unit" class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ item.unit }}</span>
             </p>
-            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ t('home.visitors', { count: n(visitors) }) }}</p>
-          </div>
-
-          <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-sm/blog-content:px-3">
-            <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
-              <span>{{ t('home.dailyAverage') }}</span>
-              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><TrendingUp :size="16" aria-hidden="true" /></span>
-            </div>
-            <p class="blog-stat-value m-0 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl @max-[360px]/blog-content:text-xl">
-              {{ ready ? n(dailyAverage, { maximumFractionDigits: 2 }) : '—' }}<span class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ t('unit.views', dailyAverage) }}</span>
-            </p>
-            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ ready ? t('home.averagePeriod', { count: n(recentTotal) }) : '—' }}</p>
+            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ item.detail }}</p>
           </div>
 
           <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-[680px]/blog-content:col-span-full @max-sm/blog-content:px-3">
             <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
-              <span>{{ t('home.dateTime') }}</span>
-              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><CalendarClock :size="16" aria-hidden="true" /></span>
+              <span>{{ t('home.uptime') }}</span>
+              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><Timer :size="16" aria-hidden="true" /></span>
             </div>
-            <time class="blog-stat-value text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl" :datetime="now?.toISOString()">
-              {{ now?.toTimeString().slice(0, 8) ?? '—' }}
-            </time>
-            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ now ? dateFormat.format(now) : '—' }}</p>
+            <p class="blog-stat-value m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl">
+              <template v-if="uptime">
+                <span>{{ uptime.days }}<span class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ t('unit.days', uptime.days) }}</span></span>
+                <span class="text-[0.7em]">{{ uptime.clock }}</span>
+              </template>
+              <template v-else>—</template>
+            </p>
+            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ launchTime ? t('home.launched', { time: launchTime }) : '—' }}</p>
           </div>
         </HomeStatsCharts>
       </section>
@@ -148,22 +145,39 @@ import {
   ArrowDown,
   ArrowUpRight,
   BookOpen,
-  CalendarClock,
   ChartColumn,
   Code2,
   Eye,
-  TrendingUp,
+  Timer,
+  UsersRound,
   Zap
 } from 'lucide-vue-next'
 import pkg from '../../package.json'
 import { defaultSiteHeroImage, resolveSiteHeroImage } from '~/utils/content'
 
-const { t, n, locale } = useI18n()
+const { t, n } = useI18n()
 const { siteConfig, siteGitHubLink } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
-const { uptime, views, visitors, ready, now, dailyViews, dailyAverage, recentTotal } = useSiteMetrics()
-const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }))
+const { counts, uptime, launchTime, daily, hourly, firstToday, loading } = useSiteMetrics()
+
+const trafficCards = computed(() => {
+  const today = daily.value.at(-1)
+  return (['views', 'visitors'] as const).map(key => {
+    const total = counts.value[key]
+    const delta = today?.[key]
+    const period = firstToday.value ? t('home.since', { time: firstToday.value }) : t('home.today')
+    return {
+      key,
+      icon: key === 'views' ? Eye : UsersRound,
+      label: key === 'views' ? t('home.totalViews') : t('home.totalVisitors'),
+      value: total === null ? '—' : n(total),
+      unit: total === null ? '' : t('unit.' + key, total),
+      detail: delta == null ? t(key === 'views' ? 'home.allPages' : 'home.uniqueBrowsers') : period + ' +' + n(delta)
+    }
+  })
+})
+
 const defaultHeroImage = resolveAsset(defaultSiteHeroImage)
 const heroPortrait = ref(resolveSiteHeroImage(baseURL, siteConfig.value))
 watch(siteConfig, config => { heroPortrait.value = resolveSiteHeroImage(baseURL, config) })
@@ -206,10 +220,6 @@ function resolveAsset(path: string) {
 function restoreHeroImage() {
   // 配置的插画加载失败时回退到内置图；内置图也不可用时保留渐变，避免重复请求。
   heroPortrait.value = heroPortrait.value === defaultHeroImage ? '' : defaultHeroImage
-}
-
-function pad2(n: number) {
-  return String(n).padStart(2, '0')
 }
 </script>
 

@@ -211,6 +211,12 @@ Docker 自动创建命名卷以保存证书和运行状态。默认域名为 `ke
 
 也可以单独下载 [caddy.yaml](./deploy/single-container/caddy.yaml)，在其所在目录执行 `docker compose -f caddy.yaml up -d`。每次执行都会拉取 `latest`，镜像变更时会重建容器。两种启动方式任选其一，以免占用相同端口。
 
+#### 运行时间和访问统计
+
+- 首页按 `.env` 中的 `NUXT_PUBLIC_SITE_LAUNCHED_AT` 计算运行时长，默认从北京时间 2026 年 12 月 28 日 12 点开始。自定义时间请带时区。直接构建镜像时通过 `--build-arg NUXT_PUBLIC_SITE_LAUNCHED_AT=2026-12-28T12:00:00+08:00` 传入，修改后重新构建即可。重新启动容器不会重置计时。
+- 公开页面使用 [Vercount](https://www.vercount.one/) 统计访问次数和访客，按第一方 Cookie 区分浏览器。文章和站点共用一次请求，同一标签页会话内重复阅读同一篇文章只计一次。切换语言、跳转锚点和调整筛选不重复计数。开发和内网预览只查询全站累计值。
+- 生产容器每个整点只读查询一次累计值，在 `/data/metrics/visits.json` 中保留最近 32 天的汇总快照。首页按北京时间计算近 24 小时和近 30 日增量。首次部署从第一份快照开始，缺测时段留空。升级时保留 `/data` 卷。自建站点请将两份站点配置中的 `siteUrl` 与 `BLOG_DOMAIN` 的域名保持一致。
+
 #### 从源码构建和预览
 
 根目录的 [docker-compose.yml](./docker-compose.yml) 使用 `preview` 构建目标，将[预览配置](./Caddyfile) 打入镜像。默认通过 HTTP 访问，也可用 `SITE_ADDRESS`、`HTTP_PORT` 和 `HTTPS_PORT` 自定义监听地址及端口。

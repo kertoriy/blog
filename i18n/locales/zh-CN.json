@@ -47,8 +47,13 @@
     "running": "已稳定运行",
     "calculating": "计算中…",
     "totalViews": "总访问次数",
-    "dailyAverage": "日均访问次数",
-    "dateTime": "日期时间",
+    "totalVisitors": "累计访客",
+    "uptime": "运行时间",
+    "launched": "{time} 上线",
+    "since": "{time} 起",
+    "today": "今日",
+    "allPages": "全站页面浏览量",
+    "uniqueBrowsers": "按浏览器去重",
     "chartLoading": "图表加载中…",
     "stack": "本站技术栈",
     "openSource": "本站开源",
@@ -61,17 +66,20 @@
     "vite": "极速构建与热更新",
     "nitro": "静态预渲染引擎",
     "chartjs": "站点数据可视化",
-    "lucide": "轻量化矢量图标",
-    "visitors": "累计访客 {count} 人",
-    "averagePeriod": "近 30 日共 {count} 次"
+    "lucide": "轻量化矢量图标"
   },
   "chart": {
-    "visits": "近 30 日访问趋势",
-    "localRange": "本浏览器 · {start} 至 {end}",
-    "visitsLabel": "本浏览器近 30 日访问趋势折线图，可用左右方向键查看每天的数据",
+    "visits": "访问趋势",
+    "hourly": "近 24 小时",
+    "daily": "近 30 日",
+    "timezone": "北京时间",
+    "visitsLabel": "全站访问次数与新增访客趋势，可用左右方向键查看有记录的时段",
+    "noData": "正在积累访问记录，缺少数据的时段将留空",
     "tags": "标签",
-    "pageViews": "页面访问",
-    "viewCount": "{count} 次访问"
+    "pageViews": "访问次数",
+    "newVisitors": "新增访客",
+    "viewCount": "{count} 次访问",
+    "visitorCount": "{count} 位新访客"
   },
   "readingStats": {
     "library": "文库统计",
@@ -426,6 +434,7 @@
     "days": "{count} 天"
   },
   "unit": {
+    "visitors": "人",
     "views": "次",
     "characters": "字",
     "days": "天",

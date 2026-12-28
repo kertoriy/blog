@@ -16,6 +16,8 @@ COPY . .
 
 ARG NUXT_APP_BASE_URL=/
 ENV NUXT_APP_BASE_URL=${NUXT_APP_BASE_URL}
+# 只传递公开的上线时间。未指定时使用 Nuxt 中的站点默认值。
+ARG NUXT_PUBLIC_SITE_LAUNCHED_AT
 
 RUN pnpm generate
 
@@ -36,6 +38,10 @@ COPY Caddyfile /etc/caddy/Caddyfile
 
 # 默认构建的发布镜像可独立运行，服务器无需准备配置文件。
 FROM runtime AS production
+RUN apk add --no-cache jq
 COPY deploy/single-container/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/single-container/collect-visits.sh /usr/local/bin/collect-visits.sh
+# 采集失败也不阻塞网站启动，Caddy 作为 PID 1 直接接收停机信号。
+CMD ["sh", "-c", "sh /usr/local/bin/collect-visits.sh & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]

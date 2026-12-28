@@ -21,6 +21,14 @@
 	# 先解析 Nuxt 预渲染路径，再为 HTML 和页面数据设置缓存策略。
 	@revalidate path *.html */_payload.json /_nuxt/builds/*
 	route {
+		# 仅公开汇总文件。证书和临时文件均不在可访问路径内。
+		handle /_metrics/visits.json {
+			header Cache-Control "no-store"
+			rewrite * /visits.json
+			file_server {
+				root /data/metrics
+			}
+		}
 		try_files {path}/index.html {path}
 		header @revalidate Cache-Control "no-cache"
 		file_server

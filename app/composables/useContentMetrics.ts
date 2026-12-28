@@ -1,185 +1,105 @@
-const ARTICLE_READS_KEY = 'ker-blog-article-reads-v2'
-const SESSION_RECORDED_KEY = 'ker-blog-article-session-reads-v1'
-const VERCOUNT_API_URL = 'https://events.vercount.one/api/v2/log'
+import { getArticleBySlug } from '~/utils/articles'
+import { requestVisitCounts, type VisitCounts } from '~/utils/vercount'
 
-interface VercountResponse {
-  page_pv?: number
-  site_pv?: number
-  site_uv?: number
-  data?: {
-    page_pv?: number
-    site_pv?: number
-    site_uv?: number
-  }
-}
+const articleReadsKey = 'ker-blog-article-reads-v2'
+const sessionReadsKey = 'ker-blog-article-session-reads-v1'
+const publicPages = new Set(['index', 'library', 'archive', 'notes', 'sites', 'friends', 'about'])
 
-function isLocalHost(hostname: string): boolean {
-  const host = hostname.toLowerCase()
-  return host === 'localhost'
-    || host === '127.0.0.1'
-    || host === '::1'
-    || host.endsWith('.local')
-    || /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host)
-}
-
-function readNumberMap(storage: Storage | undefined, key: string): Record<string, number> {
-  if (!import.meta.client || !storage) return {}
+function loadArticleReads(): Record<string, number> {
   try {
-    const raw = storage.getItem(key)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object') {
-      const result: Record<string, number> = {}
-      for (const [k, v] of Object.entries(parsed)) {
-        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-          result[k] = Math.floor(v)
-        }
-      }
-      return result
-    }
+    const raw = JSON.parse(localStorage.getItem(articleReadsKey) ?? '{}')
+    return Object.fromEntries(Object.entries(raw).filter(([, n]) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)) as Record<string, number>
   }
   catch {
-    // 隐私模式或存储受限时静默回退
+    return {}
   }
-  return {}
 }
 
-function writeNumberMap(storage: Storage | undefined, key: string, data: Record<string, number>) {
-  if (!import.meta.client || !storage) return
+function loadSessionReads(): Set<string> {
   try {
-    storage.setItem(key, JSON.stringify(data))
+    const raw = JSON.parse(sessionStorage.getItem(sessionReadsKey) ?? '[]')
+    if (Array.isArray(raw)) return new Set(raw.filter(value => typeof value === 'string'))
   }
-  catch {
-    // 忽略本地写入受限
-  }
+  catch { /* 存储受限时，仍在当前页面内去重。 */ }
+  return new Set()
 }
-
-function readSessionSet(): Set<string> {
-  if (!import.meta.client) return new Set()
-  try {
-    const raw = window.sessionStorage.getItem(SESSION_RECORDED_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [])
-  }
-  catch {
-    return new Set()
-  }
-}
-
-function writeSessionSet(set: Set<string>) {
-  if (!import.meta.client) return
-  try {
-    window.sessionStorage.setItem(SESSION_RECORDED_KEY, JSON.stringify([...set]))
-  }
-  catch {
-    // 忽略会话存储受限
-  }
-}
-
-function canonicalArticleUrl(slug: string, siteUrl?: string): string {
-  const cleanSlug = encodeURIComponent(slug)
-  const fallbackOrigin = import.meta.client ? window.location.origin : ''
-  const base = (siteUrl || fallbackOrigin).replace(/\/+$/, '')
-  return `${base}/library/${cleanSlug}`
-}
-
-async function fetchVercountPagePv(url: string): Promise<number | null> {
-  try {
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-    const timer = controller ? setTimeout(() => controller.abort(), 4500) : undefined
-    try {
-      const response = await fetch(VERCOUNT_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-        signal: controller?.signal
-      })
-      if (!response.ok) return null
-      const json = await response.json() as VercountResponse
-      const pv = json?.data?.page_pv ?? json?.page_pv
-      return typeof pv === 'number' && Number.isFinite(pv) && pv >= 0 ? Math.floor(pv) : null
-    }
-    finally {
-      if (timer) clearTimeout(timer)
-    }
-  }
-  catch {
-    return null
-  }
-}
-
-let hydrated = false
-const inflightSlugs = new Set<string>()
 
 export function useContentMetrics() {
-  const { siteConfig } = useBlogContent()
   const articleReads = useState<Record<string, number>>('ker-article-reads-v2', () => ({}))
+  const siteCounts = useState<Pick<VisitCounts, 'views' | 'visitors'> & { at: number }>('ker-site-counts', () => ({
+    views: null, visitors: null, at: 0
+  }))
 
-  function ensureHydrated() {
-    if (!import.meta.client || hydrated) return
-    hydrated = true
-    articleReads.value = readNumberMap(window.localStorage, ARTICLE_READS_KEY)
-  }
-
-  onMounted(() => {
-    ensureHydrated()
-  })
-
-  function persistRead(slug: string, count: number) {
-    const next = {
-      ...articleReads.value,
-      [slug]: Math.max(0, Math.floor(count))
-    }
-    articleReads.value = next
-    writeNumberMap(window.localStorage, ARTICLE_READS_KEY, next)
-  }
-
-  function getArticleReads(slug: string): number {
+  function getArticleReads(slug: string) {
     return articleReads.value[slug] ?? 0
   }
 
-  async function recordArticleRead(slug: string) {
-    if (!slug || !import.meta.client) return
-    ensureHydrated()
-    if (inflightSlugs.has(slug)) return
+  return { articleReads, getArticleReads, siteCounts }
+}
 
-    const sessionSeen = readSessionSet()
-    const alreadySeenInSession = sessionSeen.has(slug)
-    const localEnv = isLocalHost(window.location.hostname)
+// 只在应用根组件注册。一个公开页面对应一个规范路径，切语言、改筛选和跳锚点均不重复上报。
+export function usePageTracking() {
+  const route = useRoute()
+  const error = useError()
+  const routeBaseName = useRouteBaseName()
+  const { siteConfig } = useBlogContent()
+  const { articleReads, getArticleReads, siteCounts } = useContentMetrics()
+  const baseURL = useRuntimeConfig().app.baseURL
 
-    // 同一会话内反复刷新或切换语言不重复递增，防止本地与远端计数虚高。
-    if (alreadySeenInSession) {
-      return
+  const pagePath = computed(() => {
+    if (error.value) return
+    const name = routeBaseName(route)
+    if (name === 'library-slug') {
+      const article = getArticleBySlug(String(route.params.slug))
+      if (article) return '/library/' + encodeURIComponent(article.slug)
     }
+    if (name && publicPages.has(name)) return name === 'index' ? '/' : '/' + name
+  })
 
-    sessionSeen.add(slug)
-    writeSessionSet(sessionSeen)
-
-    // 本地开发或局域网预览环境不上报公网 Vercount，直接使用本机真实记录。
-    if (localEnv) {
-      persistRead(slug, (articleReads.value[slug] ?? 0) + 1)
-      return
-    }
-
-    inflightSlugs.add(slug)
+  function saveArticleReads(slug: string, count: number) {
+    articleReads.value[slug] = count
     try {
-      const url = canonicalArticleUrl(slug, siteConfig.value.siteUrl)
-      const remotePv = await fetchVercountPagePv(url)
-      if (remotePv !== null) {
-        persistRead(slug, remotePv)
-      }
-      else {
-        // 远端接口不可用或被广告拦截插件阻断时，平滑回退为本地计数。
-        persistRead(slug, (articleReads.value[slug] ?? 0) + 1)
-      }
+      localStorage.setItem(articleReadsKey, JSON.stringify(articleReads.value))
     }
-    finally {
-      inflightSlugs.delete(slug)
-    }
+    catch { /* 禁用持久化时仅保留在当前页面。 */ }
   }
 
-  return {
-    getArticleReads,
-    recordArticleRead
-  }
+  onMounted(() => {
+    articleReads.value = loadArticleReads()
+    const sessionReads = loadSessionReads()
+    const site = new URL(baseURL, siteConfig.value.siteUrl)
+    const production = !import.meta.dev && location.hostname === site.hostname
+    let requestId = 0
+
+    watch(pagePath, async (path) => {
+      if (!path) return
+      const slug = path.startsWith('/library/') ? String(route.params.slug) : ''
+      if (slug) {
+        // 延续文章原有规则，同一标签页会话中每篇文章只上报一次。
+        if (sessionReads.has(slug)) return
+        sessionReads.add(slug)
+        try {
+          sessionStorage.setItem(sessionReadsKey, JSON.stringify([...sessionReads]))
+        }
+        catch { /* 仍可依靠内存中的集合去重。 */ }
+      }
+
+      if (!production && path !== '/') {
+        if (slug) saveArticleReads(slug, getArticleReads(slug) + 1)
+        return
+      }
+
+      const id = ++requestId
+      const counts = await requestVisitCounts(new URL(path.slice(1), site).href, production)
+      if (slug && counts?.pageViews != null) saveArticleReads(slug, counts.pageViews)
+      // 快速切换页面时，旧请求只更新对应文章，不回写过期的全站统计。
+      if (counts && id === requestId && (counts.views !== null || counts.visitors !== null)) {
+        siteCounts.value = {
+          at: Math.floor(Date.now() / 1000),
+          views: counts.views ?? siteCounts.value.views,
+          visitors: counts.visitors ?? siteCounts.value.visitors
+        }
+      }
+    }, { immediate: true })
+  })
 }

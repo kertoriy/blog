@@ -57,6 +57,7 @@ export default defineNuxtConfig({
   },
   // 密钥只放在服务端 runtimeConfig，不能放入 public 或 appConfig。
   runtimeConfig: {
+    public: { siteLaunchedAt: '2026-12-28T12:00:00+08:00' },
     cos: { secretId: '', secretKey: '', bucket: '', region: '', publicBaseUrl: '' },
     openai: { apiKey: '', baseUrl: 'https://api.openai.com/v1' }
   },

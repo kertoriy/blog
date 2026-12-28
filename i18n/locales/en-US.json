@@ -47,8 +47,13 @@
     "running": "Online for",
     "calculating": "Calculating…",
     "totalViews": "Total views",
-    "dailyAverage": "Daily average",
-    "dateTime": "Date and time",
+    "totalVisitors": "Total visitors",
+    "uptime": "Uptime",
+    "launched": "Since {time}",
+    "since": "Since {time}",
+    "today": "Today",
+    "allPages": "Across all pages",
+    "uniqueBrowsers": "Unique browsers",
     "chartLoading": "Loading chart…",
     "stack": "Technology stack",
     "openSource": "Source code",
@@ -61,17 +66,20 @@
     "vite": "Build tools and hot reload",
     "nitro": "Static prerendering",
     "chartjs": "Data visualization",
-    "lucide": "Vector icons",
-    "visitors": "Total visitors: {count}",
-    "averagePeriod": "{count} in the last 30 days"
+    "lucide": "Vector icons"
   },
   "chart": {
-    "visits": "Views over the last 30 days",
-    "localRange": "This browser · {start} – {end}",
-    "visitsLabel": "Views in this browser over the last 30 days. Use the left and right arrow keys to explore each day.",
+    "visits": "Traffic",
+    "hourly": "Last 24 hours",
+    "daily": "Last 30 days",
+    "timezone": "UTC+8",
+    "visitsLabel": "Site views and new visitors. Use the left and right arrow keys to explore recorded intervals.",
+    "noData": "Collecting traffic data. Intervals without readings stay blank.",
     "tags": "Tags",
     "pageViews": "Page views",
-    "viewCount": "{count} view | {count} views"
+    "newVisitors": "New visitors",
+    "viewCount": "{count} view | {count} views",
+    "visitorCount": "{count} new visitor | {count} new visitors"
   },
   "readingStats": {
     "library": "Library stats",
@@ -426,6 +434,7 @@
     "days": "{count} day | {count} days"
   },
   "unit": {
+    "visitors": "visitor | visitors",
     "views": "view | views",
     "characters": "characters",
     "days": "day | days",

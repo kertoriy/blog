@@ -6,6 +6,7 @@ services:
       target: preview
       args:
         NUXT_APP_BASE_URL: ${NUXT_APP_BASE_URL:-/}
+        NUXT_PUBLIC_SITE_LAUNCHED_AT: ${NUXT_PUBLIC_SITE_LAUNCHED_AT:-2026-12-28T12:00:00+08:00}
     container_name: ker-edit-blog-caddy
     restart: unless-stopped
     ports:

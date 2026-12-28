@@ -29,6 +29,7 @@ import { sheetPagePath } from '~/utils/sheetScroll'
 const { t, localeCodes } = useI18n()
 const routeBaseName = useRouteBaseName()
 const { fullScreenLoading } = useAppLoading()
+usePageTracking()
 
 function pageKey(route: RouteLocationNormalizedLoaded) {
   // 只在同一次编辑中跨语言保留输入。离开后释放原文和撤销历史，再进入时重新读取文件。

@@ -54,9 +54,6 @@ export interface SiteConfig {
   fanGroupDesc: string
   fanGroupNote: string
   heroImage: string
-  launchedAt: string
-  baseViews: number
-  baseVisitors: number
   copyright: string
   icp: string
   icpUrl: string
