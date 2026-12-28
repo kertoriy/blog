@@ -1,12 +1,11 @@
-import { beijingTime, hourSeconds, readVisitHistory, uptimeAt, visitTrend, type VisitSample } from '~/utils/visitHistory'
+import { hourSeconds, readVisitHistory, uptimeAt, visitTrend, type VisitSample } from '~/utils/visitHistory'
 
 export function useSiteMetrics() {
   const { siteConfig } = useBlogContent()
   const { siteCounts } = useContentMetrics()
   const launchedAt = Date.parse(useRuntimeConfig().public.siteLaunchedAt) / 1000
-  const launchTime = Number.isFinite(launchedAt) ? beijingTime(launchedAt) : null
   const now = shallowRef<number>()
-  const uptime = computed(() => now.value !== undefined && launchTime ? uptimeAt(launchedAt, now.value) : null)
+  const uptime = computed(() => now.value !== undefined && Number.isFinite(launchedAt) ? uptimeAt(launchedAt, now.value) : null)
   const samples = shallowRef<VisitSample[]>([])
   const loading = ref(true)
   const latest = computed(() => samples.value.at(-1))
@@ -24,11 +23,6 @@ export function useSiteMetrics() {
   const hour = computed(() => Math.floor((now.value ?? 0) / hourSeconds) * hourSeconds)
   const daily = computed(() => visitTrend(samples.value, current.value, hour.value, 'day'))
   const hourly = computed(() => visitTrend(samples.value, current.value, hour.value, 'hour'))
-  const firstToday = computed(() => {
-    const first = samples.value[0]
-    return first && beijingTime(first.at).slice(0, 10) === beijingTime(hour.value).slice(0, 10)
-      ? beijingTime(first.at).slice(11) : null
-  })
 
   let timer: ReturnType<typeof setInterval> | undefined
   let request: AbortController | undefined
@@ -87,5 +81,5 @@ export function useSiteMetrics() {
   onDeactivated(stopClock)
   onBeforeUnmount(stopClock)
 
-  return { counts, uptime, launchTime, daily, hourly, firstToday, loading }
+  return { counts, uptime, daily, hourly, loading }
 }

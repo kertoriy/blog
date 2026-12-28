@@ -12,6 +12,7 @@ export interface ParsedFrontmatter {
   title: string
   slug: string
   date: string
+  updated?: string
   tags: string[]
   readTime: string
   summary: string
@@ -41,7 +42,7 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
-function renderInline(raw: string): string {
+function renderInlineText(raw: string, baseURL: string): string {
   // 先隔离代码和反斜杠转义，确保被转义的星号等字符不会被误当作格式标记。
   const codeTokens: string[] = []
   const escapeTokens: string[] = []
@@ -61,7 +62,10 @@ function renderInline(raw: string): string {
   out = escapeHtml(out)
 
   out = out
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, '<a href="$2" class="md-link" target="_blank" rel="noreferrer">$1</a>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/(?!\/)[^\s)]*)\)/g, (_, label: string, href: string) => {
+      if (href.startsWith('/')) return `<a href="${escapeHtml(baseURL)}${href.slice(1)}" class="md-link">${label}</a>`
+      return `<a href="${href}" class="md-link" target="_blank" rel="noreferrer">${label}</a>`
+    })
     // 富文本编辑器允许加粗内再套斜体，先保留内层星号交给后续斜体规则处理。
     .replace(/\*\*((?:[^*]|\*[^*\n]+\*)+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -151,6 +155,7 @@ export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: 
     title: typeof data.title === 'string' ? data.title : '未命名文章',
     slug: typeof data.slug === 'string' ? data.slug : 'untitled',
     date: typeof data.date === 'string' ? data.date : '',
+    updated: typeof data.updated === 'string' ? data.updated : undefined,
     tags: normalizeArticleTags(data.tags, data.category),
     // 未手动指定时留空，让阅读页与本地草稿按各自的正文字数估算阅读时长。
     readTime: typeof data.readTime === 'string' ? data.readTime : '',
@@ -169,7 +174,17 @@ export function parseFrontmatter(raw: string): { meta: ParsedFrontmatter, body: 
   return { meta, body }
 }
 
-export function renderMarkdown(markdown: string, options: { preserveLineBreaks?: boolean, belowTitle?: boolean, lang?: string } = {}): { html: string, headings: TocHeading[] } {
+interface MarkdownOptions {
+  baseURL?: string
+  preserveLineBreaks?: boolean
+  belowTitle?: boolean
+  lang?: string
+  resolveImage?: (src: string) => string
+}
+
+export function renderMarkdown(markdown: string, options: MarkdownOptions = {}): { html: string, headings: TocHeading[] } {
+  const renderInline = (text: string) => renderInlineText(text, options.baseURL || '/')
+  const imageSource = (src: string) => escapeHtml(options.resolveImage?.(src) ?? src)
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   const blocks: string[] = []
   const headings: TocHeading[] = []
@@ -209,7 +224,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       const imageText = readArticleImageTextBlock(lines, i)
       if (imageText && !(lines[i + imageText.consumed] ?? '').trim()) {
         const image = imageText.item.src
-          ? '<img class="md-image-text-image" src="' + escapeHtml(imageText.item.src) + '" alt="' + escapeHtml(imageText.item.alt) + '" loading="lazy" decoding="async">'
+          ? '<img class="md-image-text-image" src="' + imageSource(imageText.item.src) + '" alt="' + escapeHtml(imageText.item.alt) + '" loading="lazy" decoding="async">'
           : '<span class="md-image-text-empty" aria-hidden="true"></span>'
         const paragraphs = imageText.text.split(/\n{2,}/).filter(part => part.trim())
         const text = '<div class="md-image-text-content">' + paragraphs.map(part => '<p>' + part.split('\n').map(renderInline).join('<br>') + '</p>').join('') + '</div>'
@@ -225,7 +240,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
       if (gallery && !(lines[i + gallery.consumed] ?? '').trim()) {
         if (gallery.items.some(item => item.src)) {
           const items = gallery.items.map(item => item.src
-            ? '<img src="' + escapeHtml(item.src) + '" alt="' + escapeHtml(item.alt) + '" loading="lazy" decoding="async">'
+            ? '<img src="' + imageSource(item.src) + '" alt="' + escapeHtml(item.alt) + '" loading="lazy" decoding="async">'
             : '<span class="md-gallery-empty" aria-hidden="true"></span>').join('')
           blocks.push('<div class="md-gallery md-gallery-' + gallery.columns + '">' + items + '</div>')
         }
@@ -246,7 +261,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
         const height = image.height === null ? '' : ';height:' + image.height + 'px;object-fit:fill'
         const offset = image.offsetX || image.offsetY ? ';transform:translate(' + image.offsetX + 'px,' + image.offsetY + 'px);position:relative;z-index:1' : ''
         const layout = image.width === null ? '' : ' style="width:' + image.width + '%;margin-left:' + ((100 - image.width) * image.position / 100) + '%;margin-right:0' + height + offset + '"'
-        blocks.push('<img class="md-image" src="' + escapeHtml(image.src) + '" alt="' + escapeHtml(image.alt) + '"' + layout + ' loading="lazy" decoding="async">')
+        blocks.push('<img class="md-image" src="' + imageSource(image.src) + '" alt="' + escapeHtml(image.alt) + '"' + layout + ' loading="lazy" decoding="async">')
         i++
         continue
       }
@@ -256,11 +271,7 @@ export function renderMarkdown(markdown: string, options: { preserveLineBreaks?:
     const callout = readCalloutLines(lines, i)
     if (callout) {
       const titleText = callout.title || defaultCalloutTitle(callout.kind, options.lang)
-      const inner = renderMarkdown(callout.bodyLines.join('\n'), {
-        preserveLineBreaks: options.preserveLineBreaks,
-        belowTitle: options.belowTitle,
-        lang: options.lang
-      }).html
+      const inner = renderMarkdown(callout.bodyLines.join('\n'), options).html
       const icon = `<span class="md-callout-icon" aria-hidden="true">${calloutIconSvg[callout.kind]}</span>`
       const label = `<span class="md-callout-title-text">${renderInline(titleText)}</span>`
       if (callout.kind === 'details') {

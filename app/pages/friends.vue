@@ -19,25 +19,36 @@
         <h2 id="friend-group-title" class="ui-tag">
           <Link2 :size="15" aria-hidden="true" />{{ t('friends.apply') }}
         </h2>
-        <div class="friend-contact relative flex items-center gap-y-2 rounded-card border border-border bg-surface p-1.5"
-          :class="groupQrSrc ? 'has-qr flex-wrap justify-between gap-x-3' : 'flex-col'">
-          <div v-if="groupQrSrc" class="friend-qr-frame aspect-square overflow-hidden rounded-2xl border border-border bg-white">
+        <div
+          class="friend-contact relative flex items-center gap-3.5 rounded-card border border-border bg-surface p-2.5"
+          :class="groupQrSrc ? 'has-qr' : 'flex-col text-center'"
+        >
+          <div v-if="groupQrSrc" class="friend-qr-frame aspect-square shrink-0 overflow-hidden rounded-2xl border border-border bg-white">
             <img ref="groupQrImage" :src="groupQrSrc" :alt="t('friends.qr')" class="friend-group-qr block size-full object-contain"
               @error="failedGroupQr = groupQrSrc">
           </div>
-          <p v-else class="text-center text-[13px] leading-relaxed text-balance text-ink-secondary">
-            {{ t('friends.searchGroup') }}
-          </p>
-          <!-- 二维码不可用时保留复制入口，方便访客在 QQ 中搜索。 -->
-          <button
-            type="button"
-            class="friend-group-copy flex min-h-9 max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-canvas px-1.5 text-[13px] transition-colors hover:border-accent/40 hover:text-accent-ink focus-visible:outline-accent"
-            :aria-label="`${groupCopyLabel} ${groupContact}`" :title="groupCopyLabel"
-            @click="copyText('group', groupContact)"
-          >
-            <span class="min-w-0 font-medium tracking-wide tabular-nums wrap-anywhere select-all">{{ groupContact }}</span>
-            <component :is="copiedKey === 'group' ? Check : Copy" :size="14" class="shrink-0 text-accent-ink" aria-hidden="true" />
-          </button>
+
+          <div class="friend-group-meta flex min-w-0 flex-1 flex-col gap-2" :class="{ 'items-center': !groupQrSrc }">
+            <!-- 区域 1：群号（点击一键复制） -->
+            <button
+              type="button"
+              class="friend-group-copy inline-flex min-h-8 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border bg-canvas px-2.5 text-[12.5px] transition-colors hover:border-accent/40 hover:text-accent-ink focus-visible:outline-accent"
+              :aria-label="`${groupCopyLabel} ${groupContact}`" :title="groupCopyLabel"
+              @click="copyText('group', groupContact)"
+            >
+              <span class="shrink-0 text-[11.5px] font-medium text-ink-muted">{{ groupFieldLabel }}</span>
+              <span class="h-3 w-px shrink-0 bg-border-strong/75" aria-hidden="true" />
+              <span class="min-w-0 font-mono font-medium tracking-wide tabular-nums wrap-anywhere select-all">{{ groupContact }}</span>
+              <component :is="copiedKey === 'group' ? Check : Copy" :size="13.5" class="shrink-0 text-accent-ink" aria-hidden="true" />
+            </button>
+
+            <!-- 区域 2：交流群描述（单段卡片容器） -->
+            <div class="friend-group-desc w-full rounded-2xl border border-border bg-canvas px-3 py-2">
+              <p class="m-0 text-[12.5px] leading-[1.6] text-ink-secondary">
+                {{ groupDescription }}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -119,12 +130,18 @@
             </span>
 
             <!-- 右侧：昵称 + 轻标签 + 简介 -->
-            <div class="friend-info flex min-w-0 flex-1 flex-col gap-1">
+            <div class="friend-info flex min-w-0 flex-1 flex-col justify-center gap-1">
               <div class="friend-head-row flex items-center justify-between gap-2">
                 <h3 class="friend-name m-0 min-w-0 truncate text-[14.5px] font-semibold leading-[1.3] tracking-[-0.01em] transition-colors duration-150">{{ friend.name }}</h3>
-                <span v-if="friend.tag" class="friend-tag shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-[background-color,color] duration-150">{{ friend.tag }}</span>
+                <div v-if="friend.tags.length" class="friend-tags flex max-w-[55%] shrink-0 flex-wrap items-center justify-end gap-1">
+                  <span
+                    v-for="tag in friend.tags"
+                    :key="tag"
+                    class="friend-tag max-w-full truncate rounded-full px-2 py-0.5 text-[10.5px] leading-[1.35] font-medium transition-[background-color,color] duration-150"
+                  >{{ tag }}</span>
+                </div>
               </div>
-              <p v-if="friend.desc" class="friend-desc m-0 line-clamp-2 min-h-[2.6em] text-[12.5px] leading-[1.58] text-ink-secondary">{{ friend.desc }}</p>
+              <p v-if="friend.desc" class="friend-desc m-0 line-clamp-2 text-[12.5px] leading-[1.58] text-ink-secondary">{{ friend.desc }}</p>
             </div>
           </a>
         </div>
@@ -171,7 +188,9 @@ const groupCounts = computed(() => groupedFriends.value.map(({ group, items }) =
 // YAML 中未加引号的群号会被解析成数字，展示和复制统一使用同一份文本。
 const groupNumber = computed(() => String(siteConfig.value.fanGroupNumber ?? '').trim())
 const groupContact = computed(() => groupNumber.value || siteConfig.value.fanGroupName)
+const groupFieldLabel = computed(() => groupNumber.value ? t('friends.groupNumber') : t('friends.groupName'))
 const groupCopyLabel = computed(() => groupNumber.value ? t('friends.copyGroupNumber') : t('friends.copyGroupName'))
+const groupDescription = computed(() => siteConfig.value.fanGroupDesc?.trim() || t('friends.searchGroup'))
 
 // 二维码是可选入口，加载失败只隐藏图片，不影响按群号加群。
 const groupQrSrc = computed(() => {
@@ -312,25 +331,30 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
   color: var(--ui-accent-ink);
 }
 
-/* 两项等宽，剩余空间只留在中间，四周统一使用卡片内边距。 */
-.friend-contact.has-qr > * {
-  width: clamp(7.5rem, 35cqi, 9rem);
+/* 左侧固定紧凑方形二维码，右侧纵向展示群号与群描述，虚线自然隔开两栏。 */
+.friend-contact.has-qr .friend-qr-frame {
+  width: clamp(6.75rem, 30cqi, 8rem);
 }
 
-/* 两个最小宽度、列间距、内边距和边框放不下时，换行后各自居中。 */
-@container exchange (width < calc(16.5rem + 2px)) {
+.friend-contact.has-qr .friend-group-meta {
+  border-left: 1px dashed var(--ui-border-strong);
+  padding-left: 0.875rem;
+}
+
+/* 侧栏被拖得很窄时改为上下堆叠，保持二维码居中、群号与说明完整可读。 */
+@container exchange (width < 17.5rem) {
   .friend-contact.has-qr {
-    justify-content: center;
+    flex-direction: column;
+    text-align: center;
   }
-}
 
-@container exchange (width >= 20rem) {
-  .friend-contact.has-qr::after {
-    content: "";
-    position: absolute;
-    inset-block: 20%;
-    left: calc(50% - 0.5px);
-    border-left: 1px dashed var(--ui-border-strong);
+  .friend-contact.has-qr .friend-group-meta {
+    width: 100%;
+    align-items: center;
+    border-left: 0;
+    border-top: 1px dashed var(--ui-border-strong);
+    padding-left: 0;
+    padding-top: 0.75rem;
   }
 }
 

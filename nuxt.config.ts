@@ -3,7 +3,9 @@ import { dirname, join, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { parse } from 'yaml'
 import { parseFrontmatter } from './app/utils/markdown'
+import { publicPagePaths } from './app/utils/seo/canonical'
 import { coverPreviewImports } from './dev/coverPreviews'
+import { articleImageImports } from './dev/articleImages'
 import { notesSchema } from './dev/sourceSchema'
 import { configLocales } from './shared/contentLocale'
 import type { NoteItem } from './shared/notes'
@@ -12,7 +14,8 @@ const localEditorHandlers = process.env.NODE_ENV !== 'production' ? [
   { route: '/api/local/page-source', handler: (await import('./dev/pageSource')).default },
   { route: '/api/local/articles/read', handler: (await import('./dev/readArticle')).default },
   { route: '/api/local/articles', handler: (await import('./dev/createArticle')).default },
-  { route: '/api/local/cover', handler: (await import('./dev/articleCover')).default }
+  { route: '/api/local/cover', handler: (await import('./dev/articleCover')).default },
+  { route: '/api/local/image', handler: (await import('./dev/imagePreview')).default }
 ] : []
 
 function getMarkdownArticleRoutes(): string[] {
@@ -38,9 +41,12 @@ const defaultLocale = 'zh-CN'
 const locales = configLocales.map(({ code, name }) => ({
   code, language: code, name, file: `${code}.json`
 }))
-const publicRoutes = ['/', '/library', '/notes', '/archive', '/sites', '/friends', '/about', ...getMarkdownArticleRoutes()]
+const publicRoutes = [...publicPagePaths, ...getMarkdownArticleRoutes()]
 // 多语言页面共用部署域名，规范链接的站点根地址取自默认语言。
 const site = parse(readFileSync(new URL('./app/content/config/site/zh-CN.yaml', import.meta.url), 'utf8'))
+const localImageBases = process.env.NODE_ENV !== 'production'
+  ? (await import('./dev/coverStorage')).imagePreviewBases(site.coverDomains)
+  : []
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -57,7 +63,10 @@ export default defineNuxtConfig({
   },
   // 密钥只放在服务端 runtimeConfig，不能放入 public 或 appConfig。
   runtimeConfig: {
-    public: { siteLaunchedAt: '2026-12-28T12:00:00+08:00' },
+    public: {
+      localImageBases,
+      siteLaunchedAt: '2026-12-28T12:00:00+08:00'
+    },
     cos: { secretId: '', secretKey: '', bucket: '', region: '', publicBaseUrl: '' },
     openai: { apiKey: '', baseUrl: 'https://api.openai.com/v1' }
   },
@@ -68,7 +77,7 @@ export default defineNuxtConfig({
     'build:manifest'(manifest) {
       // 文章索引由全站共享。关闭预览图的自动预取，否则仅打开首页也会下载全部封面和详情大图。
       for (const entry of Object.values(manifest)) {
-        if (!entry.src?.startsWith('content/cover-previews/')) continue
+        if (!entry.src?.startsWith('content/cover-previews/') && !entry.src?.startsWith('content/article-images/')) continue
         entry.prefetch = false
         const asset = manifest[entry.file]
         if (asset) asset.prefetch = false
@@ -155,9 +164,13 @@ export default defineNuxtConfig({
             }
             throw error
           }
-          const { meta } = parseFrontmatter(raw)
-          // 仅在开发和构建时匹配已有预览。没有本地副本的封面沿用文章里的地址，不阻塞构建等网络。
-          return coverPreviewImports(meta.cover, site.coverDomains) + '\nexport default ' + JSON.stringify(raw)
+          const { meta, body } = parseFrontmatter(raw)
+          // 编辑时保留远端原地址与签名预览。生产发布只引入正文实际使用的本站副本。
+          return [
+            coverPreviewImports(meta.cover, site.coverDomains),
+            process.env.NODE_ENV === 'production' ? articleImageImports(body, site.coverDomains) : '',
+            'export default ' + JSON.stringify(raw)
+          ].join('\n')
         }
       },
       {

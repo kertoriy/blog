@@ -317,18 +317,43 @@ const ArticleCodeBlock = starterCodeBlock
     })
   : null
 
-export const articleEditorExtensions = [
+const baseExtensions = [
   StarterKit.configure({
     codeBlock: ArticleCodeBlock ? false : undefined,
     link: { openOnClick: false },
     trailingNode: { notAfter: ['heading'] }
   }),
   ...(ArticleCodeBlock ? [ArticleCodeBlock] : []),
-  ImageExtension.configure({ HTMLAttributes: { class: 'md-image' } }),
   ArticleCallout,
   ArticleText,
   Markdown
 ]
+
+export function articleEditorExtensions(resolveImage?: (src: string) => string) {
+  const image = ImageExtension.configure({ HTMLAttributes: { class: 'md-image' } })
+  if (!resolveImage) return [...baseExtensions, image]
+
+  // 仅 NodeView 使用本机预览地址，保留文档属性和剪贴板 HTML 中的永久地址。
+  const previewImage = image.extend({
+    addNodeView() {
+      return ({ HTMLAttributes }) => {
+        const dom = document.createElement('img')
+        dom.className = 'md-image'
+        for (const name of ['alt', 'title', 'width', 'height']) {
+          if (HTMLAttributes[name] != null) dom.setAttribute(name, HTMLAttributes[name])
+        }
+        const src = HTMLAttributes.src
+        if (src) {
+          const preview = resolveImage(src)
+          if (preview !== src) dom.onerror = () => { dom.onerror = null; dom.src = src }
+          dom.src = preview
+        }
+        return { dom, destroy() { dom.onerror = null } }
+      }
+    }
+  })
+  return [...baseExtensions, previewImage]
+}
 
 function textBlock(text: string): JSONContent {
   return { type: 'articleText', content: [{ type: 'text', text }] }

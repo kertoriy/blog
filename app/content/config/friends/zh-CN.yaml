@@ -1,3 +1,11 @@
 # 点击工具栏的「＋」新增友链。填好名称 name 和网址 url 后，友链才会显示。
 # 选填：简介 desc、头像 avatar、分组 group、标签 tag。
 items:
+  - name: "空痕博客"
+    url: "https://www.khkj6.com/"
+    desc: "编程学习和分享，总有一个人想要让你温柔相待～"
+    avatar: "https://cdn.x7x.fun/my_blog/images/KongHen.jpg"
+    group: "原创博客"
+    tag:
+      - 前端
+      - Go

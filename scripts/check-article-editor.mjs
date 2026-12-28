@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
 import { Editor } from '@tiptap/vue-3'
-import { articleEditorExtensions, parseEditorBody, serializeEditorBody } from '../app/utils/articleEditorMarkdown.ts'
 import { parseFrontmatter } from '../app/utils/markdown.ts'
 import { isArticleDate, padArticleDate } from '../shared/articleDate.ts'
+
+// 裸 Node 没有 Nuxt 别名或 Vue 编译器。无界面测试只执行文档事务，不挂载两个 Vue 节点视图。
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === '~/utils/articleCallout') return next(new URL('../app/utils/articleCallout.ts', import.meta.url).href, context)
+    if (/^~\/components\/Article(Callout|CodeBlock)View\.vue$/.test(specifier)) {
+      return { url: 'data:text/javascript,export default {}', shortCircuit: true }
+    }
+    return next(specifier, context)
+  }
+})
+const { articleEditorExtensions, parseEditorBody, serializeEditorBody } = await import('../app/utils/articleEditorMarkdown.ts')
+hooks.deregister()
 
 // 手输日期只补齐已有的月、日，缺项和不存在的日期都不能写入文件。
 assert.equal(padArticleDate('2024-2-9'), '2024-02-09')
@@ -22,7 +35,7 @@ assert.deepEqual(parseFrontmatter('正文').meta.tags, [])
 // 无界面运行 Tiptap 的真实文档事务。Vue 适配器只用动画帧通知视图更新。
 globalThis.requestAnimationFrame = callback => setImmediate(callback)
 const editor = new Editor({
-  element: null, extensions: articleEditorExtensions,
+  element: null, extensions: articleEditorExtensions(() => '/api/local/image?key=test.webp'),
   content: { type: 'doc', content: [{ type: 'paragraph' }] }
 })
 
@@ -48,6 +61,7 @@ try {
     '# 标题\n\n\n\n\n第二段',
     '```css\na {\n\n\n\n}\n```',
     '| 一 | 二 |\n| --- | --- |\n| 1 | 2 |',
+    '![测试图片](https://cdn.example.org/covers/article-images/test.webp)',
     '![示例](/test.png)<!-- studio-image-layout:width=80;position=20 -->',
     '<!-- studio-image-text:side=left -->\n<!-- studio-image:00000000-0000-0000-0000-000000000000 -->\n> 配文\n<!-- /studio-image-text -->'
   ]) {

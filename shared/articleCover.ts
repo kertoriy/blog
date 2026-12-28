@@ -25,3 +25,31 @@ export interface CoverStatus {
   model: string
   domains?: CoverDomains
 }
+
+export interface ArticleImageUpload {
+  url: string
+  originalBytes: number
+  uploadedBytes: number
+}
+
+export function imageSavingsPercent({ originalBytes, uploadedBytes }: Pick<ArticleImageUpload, 'originalBytes' | 'uploadedBytes'>) {
+  if (uploadedBytes >= originalBytes) return 0
+  const percent = (originalBytes - uploadedBytes) * 100 / originalBytes
+  return percent < 1 ? '<1' : Math.min(99, Math.round(percent))
+}
+
+// 预览接口只接收 covers 内的相对文件名，包含 Studio 旧图、单层上传目录和正文插图。
+export function isArticleImageKey(key: unknown): key is string {
+  return typeof key === 'string' && key.length <= 512
+    && /^(?:[a-z0-9_-]{1,48}\/)?[\p{L}\p{N}_. -]+\.(?:png|jpe?g|gif|webp|avif)$/iu.test(key)
+}
+
+export function localImageSource(src: string, bases: string[], baseURL: string) {
+  const base = bases.find(prefix => src.startsWith(prefix))
+  if (!base || /[?#\\]|%2f/i.test(src)) return src
+  try {
+    const key = decodeURIComponent(src.slice(base.length))
+    if (isArticleImageKey(key)) return baseURL + 'api/local/image?key=' + encodeURIComponent(key)
+  } catch { /* 非法转义或其他外部地址沿用原链接。 */ }
+  return src
+}

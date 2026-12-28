@@ -344,7 +344,7 @@ const saveStatus = computed(() => {
 // 已有文章和新文章共用同一个可编辑正文，Markdown 只用于文件读写。
 const editor = useEditor({
   // 焦点移到配图面板时保留选区高亮，便于确认插入位置。
-  extensions: [...articleEditorExtensions, Selection.configure({ className: 'article-selection' })],
+  extensions: [...articleEditorExtensions(useArticleImageSource()), Selection.configure({ className: 'article-selection' })],
   content: '',
   contentType: 'markdown',
   editorProps: {

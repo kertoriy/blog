@@ -5,7 +5,10 @@
 # 发布端在项目根目录构建，同时推送版本标签与 latest（按需替换仓库、版本和架构）：
 # REPO=registry.example.com/team/blog
 # VERSION=1.0.0
-# docker buildx build --platform linux/amd64 -t "$REPO:$VERSION" -t "$REPO:latest" --push .
+# pnpm generate
+# export INDEXNOW_VERIFICATION=$(node --env-file=.env -p 'process.env.INDEXNOW_KEY || ""')
+# docker buildx build --build-arg INDEXNOW_VERIFICATION --platform linux/amd64 -t "$REPO:$VERSION" -t "$REPO:latest" --push .
+# 服务器更新后，可在发布端运行 pnpm seo:submit --submit 通知搜索引擎。
 # 在服务器上临时回滚，下一次常规部署会重新使用默认镜像：
 # BLOG_IMAGE=registry.example.com/team/blog:1.0.0 docker compose -f caddy.yaml up -d
 

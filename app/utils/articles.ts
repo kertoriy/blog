@@ -9,6 +9,7 @@ export interface BlogArticle {
   slug: string
   title: string
   date: string
+  updated?: string
   tags: string[]
   readMinutes: number
   readTime: string
@@ -19,6 +20,7 @@ export interface BlogArticle {
   seo?: ParsedFrontmatter['seo']
   cover: string
   previews?: { card: string, hero: string }
+  images?: Record<string, string>
   body: string
   html: string
   headings: TocHeading[]
@@ -41,7 +43,7 @@ function extractSummary(body: string): string {
 }
 
 // 构建时的文章和编辑预览使用同一套摘要、字数与动态阅读时长规则，不把自动推导的值写回文件。
-export function createBlogArticle({ meta, body, html, headings }: ParsedMarkdown, previews?: BlogArticle['previews']): BlogArticle {
+export function createBlogArticle({ meta, body, html, headings }: ParsedMarkdown, previews?: BlogArticle['previews'], images?: BlogArticle['images']): BlogArticle {
   const wordCount = countArticleWords(body)
   const readMinutes = estimateArticleReadMinutes(body)
   return {
@@ -52,6 +54,7 @@ export function createBlogArticle({ meta, body, html, headings }: ParsedMarkdown
     wordCount,
     summary: meta.summary.trim() || extractSummary(body),
     previews,
+    images,
     body,
     html,
     headings
@@ -60,12 +63,12 @@ export function createBlogArticle({ meta, body, html, headings }: ParsedMarkdown
 
 function parseArticles(files: typeof articleFiles) {
   return Object.entries(files)
-    .flatMap(([path, { default: raw, previews }], index) => {
+    .flatMap(([path, { default: raw, previews, images }], index) => {
       if (raw === null) return []
       const fileSlug = path.split('/').pop()?.replace(/\.md$/, '') ?? `article-${index + 1}`
       const parsed = parseMarkdownDocument(raw)
       if (!parsed.meta.slug || parsed.meta.slug === 'untitled') parsed.meta.slug = fileSlug
-      return createBlogArticle(parsed, previews)
+      return createBlogArticle(parsed, previews, images)
     })
     .sort((a, b) => b.date.localeCompare(a.date))
 }

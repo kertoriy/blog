@@ -26,7 +26,8 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { sheetPagePath } from '~/utils/sheetScroll'
 
-const { t, localeCodes } = useI18n()
+const { t } = useI18n()
+const baseURL = useRuntimeConfig().app.baseURL
 const routeBaseName = useRouteBaseName()
 const { fullScreenLoading } = useAppLoading()
 usePageTracking()
@@ -39,19 +40,13 @@ function pageKey(route: RouteLocationNormalizedLoaded) {
   return sheetPagePath(route)
 }
 
-const localeHead = useLocaleHead()
-// 结构化数据与 i18n 共用规范网址，避免将筛选参数、章节锚点和本地开发地址当成新页面。
-useBlogSeo(() => localeHead.value.link.find(link => link.rel === 'canonical')?.href)
-useHead(() => {
-  const head = localeHead.value
-  // Nuxt 会为地区语言额外生成短代码。页面只声明已注册的完整语言和默认入口，保留规范链接。
-  return {
-    ...head,
-    link: head.link.filter(link => link.rel !== 'alternate' || link.hreflang === 'x-default'
-      || localeCodes.value.some(code => code === link.hreflang))
-  }
-})
+useBlogSeo()
 useHead({
+  link: [
+    { rel: 'icon', type: 'image/svg+xml', href: `${baseURL}favicon.svg` },
+    { rel: 'icon', type: 'image/x-icon', href: `${baseURL}favicon.ico`, sizes: 'any' },
+    { rel: 'apple-touch-icon', sizes: '180x180', href: `${baseURL}apple-touch-icon.png` }
+  ],
   script: [
     {
       innerHTML: `(() => {

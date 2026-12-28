@@ -1,10 +1,10 @@
 <template>
-  <div class="blog-stats-detail grid grid-cols-3 gap-5 @max-[864px]/blog-content:grid-cols-1 @max-[680px]/blog-content:gap-4">
+  <div class="blog-stats-detail grid flex-[2_1_0px] grid-cols-[minmax(0,2.4fr)_minmax(16rem,1fr)] gap-4 @max-[760px]/blog-content:grid-cols-1 @max-[760px]/blog-content:grid-rows-[1fr_auto]">
     <!-- 宽屏右栏与趋势图共享行高。收窄时把三张摘要卡放到图下，给日期轴留出空间。 -->
-    <div class="blog-stats-grid col-start-3 row-start-1 grid min-w-0 grid-rows-3 gap-5 text-sm @max-[864px]/blog-content:col-span-full @max-[864px]/blog-content:row-start-2 @max-[864px]/blog-content:grid-cols-3 @max-[864px]/blog-content:grid-rows-none @max-[680px]/blog-content:grid-cols-2 @max-[680px]/blog-content:gap-4 @max-[680px]/blog-content:text-xs">
+    <div class="blog-stats-grid col-start-2 row-start-1 grid min-w-0 grid-rows-3 gap-4 text-sm @max-[760px]/blog-content:col-span-full @max-[760px]/blog-content:row-start-2 @max-[760px]/blog-content:grid-cols-3 @max-[760px]/blog-content:grid-rows-none @max-[680px]/blog-content:grid-cols-2 @max-[680px]/blog-content:text-xs">
       <slot />
     </div>
-    <div class="blog-stat-card col-span-2 row-start-1 flex min-w-0 flex-col rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:col-span-full @max-[680px]/blog-content:p-4">
+    <div class="blog-stat-card col-start-1 row-start-1 flex min-w-0 flex-col p-5 @max-[680px]/blog-content:p-4">
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h3 class="m-0 text-lg font-semibold text-ink @max-[680px]/blog-content:text-base">{{ t('chart.visits') }}</h3>
         <div class="trend-periods inline-flex items-center gap-1 p-1" role="group" :aria-label="t('chart.visits')">
@@ -20,8 +20,8 @@
         <span class="inline-flex items-center gap-1.5"><i class="trend-dot is-visitors size-2" />{{ t('chart.newVisitors') }}</span>
         <span class="ml-auto">{{ t('chart.timezone') }}</span>
       </div>
-      <!-- 画布脱离文档流，宽屏行高由右边三张卡片决定，避免画布固有宽高比反向撑高网格。 -->
-      <div class="relative min-h-80 w-full flex-1 @max-[680px]/blog-content:min-h-60">
+      <!-- 画布跟随剩余可用高度，避免其固有宽高比反向撑高网格。 -->
+      <div class="relative min-h-44 w-full flex-1 @max-[760px]/blog-content:min-h-48">
         <canvas
           ref="visitCanvas"
           class="absolute inset-0 block size-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

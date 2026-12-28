@@ -21,6 +21,7 @@ export function notesSchema(english = false) {
 
 // 网站和友链都允许先存空模板。空引号、留空的键和省略的字段都有效，已填的网址仍须是 HTTP(S)。
 const linkUrl = z.union([text.trim().length(0), z.url({ protocol: /^https?$/ })]).nullish()
+const friendTag = z.union([text, z.array(text.nullish())]).nullish()
 const techs = z.array(z.object({ name: required, note: text, logo: text, invertDark: z.boolean().optional() }))
 const position = z.number().min(0).max(100)
 const section = z.object({ title: text.optional(), description: text.optional() })
@@ -36,7 +37,7 @@ export const configSchemas = {
   friends: z.object({
     items: z.array(z.object({
       name: text.nullish(), url: linkUrl,
-      desc: text.nullish(), avatar: text.nullish(), group: text.nullish(), tag: text.nullish()
+      desc: text.nullish(), avatar: text.nullish(), group: text.nullish(), tag: friendTag
     })).nullable()
   }),
   about: z.object({

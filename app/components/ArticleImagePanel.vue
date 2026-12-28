@@ -7,14 +7,20 @@
         <button v-if="busy" type="button" class="ui-btn h-7 rounded-[10px] px-2.5 text-xs shadow-none" @click="cancel">
           <LoaderCircle :size="14" class="motion-safe:animate-spin" aria-hidden="true" />{{ t('common.cancel') }}
         </button>
-        <button v-else type="submit" :form="formId" class="ui-btn h-7 rounded-[10px] px-2.5 text-xs shadow-none disabled:cursor-default disabled:opacity-50"
-          :disabled="!prompt.trim() || !model.trim() || referenceChecking">
-          <EggFried :size="14" aria-hidden="true" />{{ t(preview ? 'cover.regenerate' : 'cover.generate') }}
-        </button>
+        <div v-else class="image-preview-actions ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          <button type="button" class="ui-btn h-7 px-2.5" @click="localInput?.click()">
+            <FolderOpen :size="14" aria-hidden="true" />{{ t('imagePanel.local') }}
+          </button>
+          <button type="submit" :form="formId" class="ui-btn h-7 px-2.5"
+            :disabled="!prompt.trim() || !model.trim() || referenceChecking">
+            <EggFried :size="14" aria-hidden="true" />{{ t(preview && !preview.local ? 'cover.regenerate' : 'cover.generate') }}
+          </button>
+        </div>
+        <input ref="localInput" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/avif" @change="selectLocal">
       </div>
 
       <div class="image-preview relative flex min-h-36 w-full items-center justify-center overflow-hidden rounded-2xl border border-border">
-        <img v-if="preview" :src="preview" :alt="imageDescription" class="image-preview-result block w-full object-contain">
+        <img v-if="preview" :src="preview.url" :alt="imageDescription" class="image-preview-result block w-full object-contain">
         <div v-else class="flex flex-col items-center gap-2 px-4 py-8 text-center">
           <span class="grid size-11 place-items-center rounded-2xl border border-accent/15 bg-canvas/80 text-accent-ink shadow-sm">
             <ImageIcon :size="20" :stroke-width="1.6" aria-hidden="true" />
@@ -25,16 +31,19 @@
         <div v-if="busy" role="status" class="absolute inset-0 grid place-items-center bg-canvas/75 backdrop-blur-sm">
           <span class="flex items-center gap-2 rounded-full border border-border bg-canvas px-3 py-2 text-xs text-ink-secondary shadow-sm">
             <LoaderCircle :size="15" class="text-accent-ink motion-safe:animate-spin" aria-hidden="true" />
-            {{ t(operation === 'upload' ? 'cover.uploading' : 'cover.generating') }}
+            {{ t(operation) }}
           </span>
         </div>
       </div>
-      <p v-if="preview" class="mt-1.5 text-xs tabular-nums text-ink-muted">{{ previewSize.replace('x', ' × ') }} px</p>
-      <p v-if="inserted" role="status" class="mt-2 flex items-center gap-1.5 text-xs text-accent-ink">
-        <CircleCheck :size="14" aria-hidden="true" />{{ t('imagePanel.inserted') }}
+      <p v-if="preview" class="mt-1.5 text-xs tabular-nums text-ink-muted">{{ preview.width }} × {{ preview.height }} px</p>
+      <input v-if="preview?.local" v-model="imageDescription" class="image-field image-description mt-2 h-9 w-full px-3"
+        :disabled="busy" maxlength="160" :aria-label="t('imagePanel.alt')" :placeholder="t('imagePanel.alt')">
+      <p v-if="resultMessage" role="status" class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-accent-ink">
+        <CircleCheck :size="14" aria-hidden="true" />{{ t(resultMessage) }}
+        <span v-if="savedPercent">{{ t('imagePanel.compressed', { percent: savedPercent }) }}</span>
       </p>
 
-      <form :id="formId" class="mt-4 flex min-w-0 flex-col gap-4" @submit.prevent="generate">
+      <form :id="formId" class="mt-4 flex min-w-0 flex-col gap-4" @submit.prevent="prepareImage()">
         <div class="min-w-0">
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <span class="ui-tag"><ImagePlus :size="15" aria-hidden="true" />{{ t('imagePanel.reference') }}</span>
@@ -123,8 +132,11 @@
 
     <div v-if="error || preview" class="mt-3 shrink-0 border-t border-border pt-3">
       <p v-if="error" role="alert" :class="{ 'mb-2': preview }" class="text-xs leading-relaxed text-ink-secondary">{{ t(error) }}</p>
-      <div v-if="preview" class="flex justify-end">
-        <button v-if="preview" type="button" class="ui-btn-primary disabled:cursor-default disabled:opacity-50" :disabled="busy" @click="insert">
+      <div v-if="preview" class="flex flex-wrap justify-end gap-2">
+        <button type="button" class="ui-btn disabled:cursor-default disabled:opacity-50" :disabled="busy" @click="downloadCompressed">
+          <Download :size="15" aria-hidden="true" />{{ t('imagePanel.download') }}
+        </button>
+        <button type="button" class="ui-btn-primary disabled:cursor-default disabled:opacity-50" :disabled="busy" @click="insert">
           <ImagePlus :size="15" aria-hidden="true" />{{ t('imagePanel.insert') }}
         </button>
       </div>
@@ -133,8 +145,8 @@
 </template>
 
 <script setup lang="ts">
-import { AlignLeft, Check, ChevronDown, CircleCheck, Cpu, EggFried, Image as ImageIcon, ImagePlus, LoaderCircle, Scan } from 'lucide-vue-next'
-import { coverMaxBytes, coverModelPattern, coverSizes, referenceMaxBytes } from '#shared/articleCover'
+import { AlignLeft, Check, ChevronDown, CircleCheck, Cpu, Download, EggFried, FolderOpen, Image as ImageIcon, ImagePlus, LoaderCircle, Scan } from 'lucide-vue-next'
+import { coverMaxBytes, coverModelPattern, coverSizes, imageSavingsPercent, referenceMaxBytes, type ArticleImageUpload, type CoverStatus } from '#shared/articleCover'
 import type { useArticleImage } from '~/composables/useArticleImage'
 
 const props = defineProps<{ session: ReturnType<typeof useArticleImage> }>()
@@ -171,21 +183,23 @@ const modelOptions = computed(() => {
   const query = modelQuery.value.toLowerCase()
   return [...new Set([defaultModel.value, ...models.value])].filter(item => item && item.toLowerCase().includes(query)).slice(0, 100)
 })
-const preview = ref('')
+const localInput = useTemplateRef<HTMLInputElement>('localInput')
+const preview = shallowRef<{ url: string, image: Blob, local: boolean, width: number, height: number }>()
 const imageDescription = ref('')
-const previewSize = ref<typeof coverSizes[number]>(coverSizes[0])
-const operation = ref<'generate' | 'upload'>('generate')
+const operation = ref('cover.generating')
 const busy = ref(false)
 const error = ref('')
-const inserted = ref(false)
-let image: Blob | undefined
-let uploaded = ''
+const resultMessage = ref('')
+const savedPercent = ref<number | string>(0)
+const uploaded = shallowRef<ArticleImageUpload>()
+let uploadConfigured: boolean | undefined
 let request: AbortController | undefined
 let modelsLoaded = false
 onMounted(async () => {
   try {
     // 默认值来自服务端；若作者已开始输入，迟到的状态响应不能覆盖手动选择。
-    const status = await $fetch<{ model: string }>(endpoint, { method: 'POST', body: { action: 'status' }, retry: 0 })
+    const status = await $fetch<CoverStatus>(endpoint, { method: 'POST', body: { action: 'status' }, retry: 0 })
+    uploadConfigured = status.upload
     if (status.model && coverModelPattern.test(status.model)) {
       defaultModel.value = status.model
       if (!modelEdited || !model.value.trim()) model.value = status.model
@@ -286,68 +300,123 @@ function modelKey(event: KeyboardEvent) {
   nextTick(() => document.getElementById(modelListId + '-' + modelCursor.value)?.scrollIntoView({ block: 'nearest' }))
 }
 function cancel() { request?.abort() }
-async function generate() {
-  if (request || referenceChecking.value) return
-  const description = prompt.value.trim()
-  if (!description) return
-  if (!model.value.trim() || !coverModelPattern.test(model.value)) { error.value = 'cover.modelError'; return }
-  const requestedSize = size.value
+
+function selectLocal() {
+  const input = localInput.value
+  const file = input?.files?.[0]
+  if (input) input.value = ''
+  if (file) void prepareImage(file)
+}
+
+function generate(description: string, signal: AbortSignal) {
+  const selectedReference = referenceFile.value
+  let body: FormData | { action: string, prompt: string, size: string, model: string }
+  if (selectedReference) {
+    body = new FormData()
+    body.set('action', 'generate')
+    body.set('prompt', description)
+    body.set('size', size.value)
+    body.set('model', model.value)
+    body.set('image', selectedReference)
+  } else body = { action: 'generate', prompt: description, size: size.value, model: model.value }
+  return $fetch<Blob>(endpoint, { method: 'POST', responseType: 'blob', retry: 0, signal, body })
+}
+
+async function prepareImage(file?: File) {
+  if (request) return
+  // 本地图片不发送给生图服务，也不把文件名或之前的提示词写入文章。
+  const description = file ? '' : prompt.value.trim()
+  if (!file && (!description || referenceChecking.value)) return
+  if (!file && (!model.value.trim() || !coverModelPattern.test(model.value))) { error.value = 'cover.modelError'; return }
   const controller = new AbortController()
-  operation.value = 'generate'
-  request = controller; busy.value = true; error.value = ''; inserted.value = false
+  operation.value = file ? 'imagePanel.loading' : 'cover.generating'
+  request = controller; busy.value = true; error.value = ''; resultMessage.value = ''
   try {
-    const selectedReference = referenceFile.value
-    let body: FormData | { action: string, prompt: string, size: string, model: string }
-    if (selectedReference) {
-      body = new FormData()
-      body.set('action', 'generate')
-      body.set('prompt', description)
-      body.set('size', requestedSize)
-      body.set('model', model.value)
-      body.set('image', selectedReference)
-    } else body = { action: 'generate', prompt: description, size: requestedSize, model: model.value }
-    const blob = await $fetch<Blob>(endpoint, { method: 'POST', responseType: 'blob', retry: 0, signal: controller.signal,
-      body })
+    const blob = file ?? await generate(description, controller.signal)
     if (!blob.size || blob.size > coverMaxBytes || !/^image\/(jpeg|png|webp|gif|avif)$/.test(blob.type)) throw new Error()
     const url = URL.createObjectURL(blob)
+    const check = new Image()
     try {
-      const check = new Image(); check.src = url
+      check.src = url
       await check.decode()
       controller.signal.throwIfAborted()
     } catch (cause) { URL.revokeObjectURL(url); throw cause }
     // 成功解码后才替换候选图，失败或取消时保留原图。
-    if (preview.value) URL.revokeObjectURL(preview.value)
-    preview.value = url; image = blob; imageDescription.value = description; previewSize.value = requestedSize; uploaded = ''
+    if (preview.value) URL.revokeObjectURL(preview.value.url)
+    preview.value = { url, image: blob, local: Boolean(file), width: check.naturalWidth, height: check.naturalHeight }
+    imageDescription.value = description
+    uploaded.value = undefined
   } catch (cause) {
-    if (!controller.signal.aborted) error.value = (cause as { status?: number }).status === 503 ? 'cover.configure'
+    if (controller.signal.aborted) return
+    if (file) error.value = 'cover.invalid'
+    else error.value = (cause as { status?: number }).status === 503 ? 'cover.configure'
       : referenceFile.value ? 'imagePanel.referenceServiceError' : 'cover.generateError'
   } finally { if (request === controller) { request = undefined; busy.value = false } }
 }
+const imageHeaders = { 'Content-Type': 'application/octet-stream', 'X-Article-Image': 'body' }
+
+async function downloadCompressed() {
+  if (request || !preview.value) return
+  const { image } = preview.value
+  const controller = new AbortController()
+  operation.value = 'imagePanel.compressing'
+  request = controller; busy.value = true; error.value = ''; resultMessage.value = ''
+  try {
+    const blob = await $fetch<Blob>(endpoint, {
+      method: 'POST', headers: imageHeaders, body: image, responseType: 'blob', signal: controller.signal, retry: 0
+    })
+    controller.signal.throwIfAborted()
+    if (!blob.size || !/^image\/(jpeg|png|webp|gif|avif)$/.test(blob.type)) throw new Error()
+    const link = document.createElement('a')
+    const name = image instanceof File ? image.name.replace(/\.[^.]+$/, '') : 'article-image'
+    link.download = name + '-compressed.' + blob.type.slice(6).replace('jpeg', 'jpg')
+    link.href = URL.createObjectURL(blob)
+    try { link.click() } finally { URL.revokeObjectURL(link.href) }
+    savedPercent.value = imageSavingsPercent({ originalBytes: image.size, uploadedBytes: blob.size })
+    resultMessage.value = savedPercent.value ? 'imagePanel.downloaded' : 'imagePanel.original'
+  } catch {
+    if (!controller.signal.aborted) error.value = 'imagePanel.compressionError'
+  } finally { if (request === controller) { request = undefined; busy.value = false } }
+}
+
 async function insert() {
-  if (request || !image) return
+  if (request || !preview.value) return
+  resultMessage.value = ''
+  if (uploadConfigured === false) { error.value = 'cover.cosHelp'; return }
   const target = props.session.capture()
   if (!props.session.available(target)) { error.value = 'imagePanel.moved'; return }
   const controller = new AbortController()
-  operation.value = 'upload'
-  request = controller; busy.value = true; error.value = ''; inserted.value = false
+  operation.value = 'cover.uploading'
+  request = controller; busy.value = true; error.value = ''
   try {
     // 只在作者采用图片时上传。位置失效后保留已上传地址，重新插入不会创建重复对象。
-    if (!uploaded) {
-      const result = await $fetch<{ url: string }>(endpoint, { method: 'PUT', retry: 0, signal: controller.signal,
-        headers: { 'Content-Type': 'application/octet-stream', 'X-Article-Image': 'body' }, body: image })
-      uploaded = result.url
+    if (!uploaded.value) {
+      uploaded.value = await $fetch<ArticleImageUpload>(endpoint, { method: 'PUT', retry: 0, signal: controller.signal,
+        headers: imageHeaders, body: preview.value.image })
     }
     controller.signal.throwIfAborted()
-    if (props.session.insertImage(target, uploaded, imageDescription.value)) inserted.value = true
-    else error.value = 'imagePanel.moved'
-  } catch { if (!controller.signal.aborted) error.value = 'imagePanel.uploadError' }
+    if (props.session.insertImage(target, uploaded.value.url, imageDescription.value)) {
+      savedPercent.value = imageSavingsPercent(uploaded.value)
+      resultMessage.value = 'imagePanel.inserted'
+    } else error.value = 'imagePanel.moved'
+  } catch (cause) {
+    if (!controller.signal.aborted) error.value = (cause as { status?: number }).status === 503 ? 'cover.cosHelp' : 'imagePanel.uploadError'
+  }
   finally { if (request === controller) { request = undefined; busy.value = false } }
 }
 onDeactivated(() => { cancel(); modelMenu.value?.hidePopover() })
-onBeforeUnmount(() => { cancel(); removeReference(); if (preview.value) URL.revokeObjectURL(preview.value) })
+onBeforeUnmount(() => { cancel(); removeReference(); if (preview.value) URL.revokeObjectURL(preview.value.url) })
 </script>
 
 <style scoped>
+@reference "../assets/css/main.css";
+
+.image-preview-actions .ui-btn {
+  @apply rounded-[10px] text-xs shadow-none disabled:cursor-default disabled:opacity-50;
+}
+.image-description {
+  @apply rounded-xl border border-border bg-surface text-sm text-ink placeholder:text-ink-muted hover:border-border-strong disabled:opacity-60;
+}
 /* 预览区始终保留清晰边界；亮暗主题共用语义色，生成后完整展示原图。 */
 .image-preview {
   background: radial-gradient(ellipse at 50% 20%, var(--ui-accent-soft), transparent 70%), var(--ui-surface-subtle);

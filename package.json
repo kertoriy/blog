@@ -3,9 +3,12 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "nuxt build",
+    "build": "pnpm images:sync && nuxt build",
     "dev": "nuxt dev",
-    "generate": "nuxt generate",
+    "generate": "pnpm images:sync && nuxt generate && pnpm seo:generate && pnpm check:seo",
+    "images:sync": "node --experimental-strip-types scripts/optimize-article-images.mjs",
+    "seo:generate": "node --experimental-strip-types scripts/generate-sitemap.mjs",
+    "seo:submit": "node scripts/submit-indexnow.mjs",
     "check:seo": "node --experimental-strip-types scripts/check-seo.mjs",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare"

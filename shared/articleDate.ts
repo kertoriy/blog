@@ -5,6 +5,11 @@ export function isArticleDate(value: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
+// 旧稿可以没有日期。结构化数据和站点地图仅输出合法的日历日期。
+export function publishedDate(value?: string) {
+  return value && isArticleDate(value) ? value : undefined
+}
+
 // 只在输入完成时补齐月、日。空白项必须保持空白，以免被当成有效的日期保存。
 export function padArticleDate(value: string) {
   return value.replace(/-(\d)(?=-|$)/g, '-0$1')

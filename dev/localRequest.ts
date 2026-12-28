@@ -1,12 +1,17 @@
 import { createError, getHeader, getMethod, readRawBody, type H3Event } from 'h3'
-import { isLocalArticleOrigin } from '../shared/localArticleOrigin'
+import { isLocalArticleOrigin } from '../shared/localArticleOrigin.ts'
 
 export function assertLocalRequest(event: H3Event, methods: string[]) {
   if (!methods.includes(getMethod(event))) throw createError({ statusCode: 405, statusMessage: 'Method not allowed' })
   // 本地端口也可能收到其他网页或局域网请求；同时验证直连地址、Host 和 Origin。
   const remote = event.node.req.socket.remoteAddress ?? ''
   const host = getHeader(event, 'host') ?? ''
-  const origin = getHeader(event, 'origin') ?? ''
+  // 浏览器加载同源 <img> 通常不发 Origin。只有只读图片请求可用 Referer 或 Fetch Metadata 验证。
+  const site = getHeader(event, 'sec-fetch-site')
+  const imageRequest = getMethod(event) === 'GET'
+  const origin = getHeader(event, 'origin') ?? (imageRequest
+    ? getHeader(event, 'referer') ?? (site === 'same-origin' ? `http://${host}` : '')
+    : '')
   let originUrl: URL
   let hostUrl: URL
   try {
@@ -17,6 +22,7 @@ export function assertLocalRequest(event: H3Event, methods: string[]) {
     throw createError({ statusCode: 403, message: '仅允许本地同源访问' })
   }
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)
+    || (imageRequest && site && site !== 'same-origin')
     || !isLocalArticleOrigin(originUrl) || originUrl.host !== hostUrl.host) {
     throw createError({ statusCode: 403, message: '仅允许本地同源访问' })
   }

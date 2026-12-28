@@ -18,8 +18,10 @@ ARG NUXT_APP_BASE_URL=/
 ENV NUXT_APP_BASE_URL=${NUXT_APP_BASE_URL}
 # 只传递公开的上线时间。未指定时使用 Nuxt 中的站点默认值。
 ARG NUXT_PUBLIC_SITE_LAUNCHED_AT
+# IndexNow 公开验证文件的内容。COS 凭据和搜索平台令牌不传入镜像。
+ARG INDEXNOW_VERIFICATION
 
-RUN pnpm generate
+RUN INDEXNOW_KEY="$INDEXNOW_VERIFICATION" pnpm generate
 
 # =========================================================
 # Stage 2: 极简 Caddy 2 Alpine 镜像托管静态产物（支持自动 HTTPS）

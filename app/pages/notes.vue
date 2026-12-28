@@ -63,7 +63,7 @@ const stats = computed(() => {
 })
 </script>
 
-<style>
+<style scoped>
 .notes-empty {
   background-color: var(--ui-bar-bg);
 }

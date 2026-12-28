@@ -106,11 +106,29 @@ export interface FriendItem {
   /** 博主头像路径（支持 public/friends/*.svg 或在线图片 URL，加载失败回退首字母） */
   avatar: string
   group: string
-  tag: string
+  tags: string[]
 }
 
 function linkText(value: unknown) {
   return typeof value === 'string' ? value.trim() : ''
+}
+
+// 友链标签兼容单字符串与字符串数组，过滤空项并去重保留原有顺序。
+function readFriendTags(value: unknown): string[] {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return trimmed ? [trimmed] : []
+  }
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  const tags: string[] = []
+  for (const entry of value) {
+    const trimmed = linkText(entry)
+    if (!trimmed || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    tags.push(trimmed)
+  }
+  return tags
 }
 
 // 两类链接都允许保存空模板。只在读取时过滤未填完的条目，确保卡片、分类筛选与侧栏计数一致。
@@ -283,7 +301,7 @@ function loadContent(files: typeof configFiles, locale: ConfigLocale) {
       title: name, url, desc, category: linkText(item.category), logo: linkText(item.logo), invertDark: item.invertDark === true
     })),
     friends: readLinks(files, `friends/${locale}.yaml`, 'name').map(({ name, url, desc, item }): FriendItem => ({
-      name, url, desc, avatar: linkText(item.avatar), group: linkText(item.group), tag: linkText(item.tag)
+      name, url, desc, avatar: linkText(item.avatar), group: linkText(item.group), tags: readFriendTags(item.tag)
     })),
     about: { ...about, sections: sectionCopy(about.sections) }
   }

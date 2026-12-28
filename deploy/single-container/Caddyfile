@@ -17,6 +17,18 @@
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
 	@fallback path /200.html /404.html
 	header @fallback X-Robots-Tag "noindex"
+	@discovery path /sitemap.xml /robots.txt /seo-manifest.json
+	header @discovery Cache-Control "no-cache"
+	header /seo-manifest.json X-Robots-Tag "noindex"
+
+	# 页面统一使用无尾斜杠的公开链接，保留分享链接中的查询参数。
+	map {query} {querySuffix} {
+		"" ""
+		default ?{query}
+	}
+	@pageAlias path_regexp alias ^/((?:en-US/)?(?:library(?:/[\p{L}\p{N}._-]+)?|archive|about|notes|friends|sites)|en-US)/(?:index\.html)?$
+	redir /index.html /{querySuffix} 308
+	redir @pageAlias /{re.alias.1}{querySuffix} 308
 
 	# 先解析 Nuxt 预渲染路径，再为 HTML 和页面数据设置缓存策略。
 	@revalidate path *.html */_payload.json /_nuxt/builds/*

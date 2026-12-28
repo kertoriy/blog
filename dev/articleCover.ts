@@ -3,6 +3,7 @@ import { coverMaxBytes, referenceMaxBytes, type CoverStatus } from '../shared/ar
 import { imageModels } from './imageModels'
 import { generateCover, generationRequest, imageConfig, imageDefaultModel } from './coverGeneration'
 import { cosConfig, coverFormat, uploadCover } from './coverStorage'
+import { compressArticleImage } from './imageCompression'
 import { assertLocalRequest, readLocalRequest } from './localRequest'
 
 export default defineEventHandler(async event => {
@@ -11,16 +12,26 @@ export default defineEventHandler(async event => {
   const cancel = () => controller.abort()
   event.node.res.once('close', cancel)
   try {
-    if (getMethod(event) === 'PUT') {
-      // 二进制上传和 JSON 接口共用本机同源校验。先检查长度再读入内存，禁止无上限的分块上传。
-      assertLocalRequest(event, ['PUT'])
+    const method = getMethod(event)
+    const binary = getHeader(event, 'content-type') === 'application/octet-stream'
+    if (method === 'PUT' || binary) {
+      // 二进制 POST 仅在本机压缩，只有 PUT 会上传。两条路径共用来源和大小校验。
+      assertLocalRequest(event, ['POST', 'PUT'])
       const length = Number(getHeader(event, 'content-length'))
-      if (getHeader(event, 'content-type') !== 'application/octet-stream' || !Number.isSafeInteger(length) || length < 1 || length > coverMaxBytes) {
-        throw createError({ statusCode: 400, message: '封面格式或大小无效' })
+      if (!binary || getHeader(event, 'transfer-encoding') || !Number.isSafeInteger(length) || length < 1 || length > coverMaxBytes) {
+        throw createError({ statusCode: 400, message: '图片格式或大小无效' })
       }
       const bytes = await readRawBody(event, false)
-      if (bytes?.length !== length) throw createError({ statusCode: 400, message: '封面数据不完整' })
+      if (bytes?.length !== length) throw createError({ statusCode: 400, message: '图片数据不完整' })
       const usage = getHeader(event, 'x-article-image') === 'body' ? 'body' : 'cover'
+      if (method === 'POST') {
+        const inputFormat = coverFormat(bytes)
+        if (!inputFormat) throw createError({ statusCode: 400, message: '图片格式无效' })
+        const result = await compressArticleImage(bytes, inputFormat, usage)
+        setHeader(event, 'Content-Type', 'image/' + result.format)
+        setHeader(event, 'X-Content-Type-Options', 'nosniff')
+        return result.bytes
+      }
       const folder = usage === 'body' ? 'article-images' : getHeader(event, 'x-cover-folder') || ''
       return await uploadCover(bytes, folder, controller.signal, usage)
     }

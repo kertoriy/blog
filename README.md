@@ -138,7 +138,7 @@
 
 - **框架与样式**：`Nuxt 4.4.5` · `Vue 3.5.34` · `Vue Router 5.0.6` · `Tailwind CSS 4.3.0` · `@nuxtjs/i18n`
 - **编辑与可视化**：`Tiptap 3`（文章所见即所得）· `CodeMirror 6`（YAML 源码编辑）· `Chart.js`（统计图表）· `Vue Flow`
-- **媒体与生图**：`sharp`（本地封面 WebP 裁剪优化）· `LangGraph TypeScript` + `Zod`（本地服务端生图与参数校验）
+- **媒体与生图**：`sharp`（本地图片压缩与封面预览）· `LangGraph TypeScript` + `Zod`（本地服务端生图与参数校验）
 
 整体工程沿用 Nuxt 4 轻量目录约定，没有额外堆叠复杂分层：
 
@@ -184,7 +184,9 @@ pnpm dev
 
 - **写文章**：在文库点「+」新建文章，或在已有文章页点击右侧铅笔进入编辑态，停笔片刻会自动保存回 `app/content/articles/*.md`（也可按 `Ctrl+S` / `⌘+S` 立即保存）。正文支持标准 Markdown 以及 `::: tip / info / warning / danger / details` 提示块语法；文章开头的 Frontmatter 支持 `title`、`slug`、`date`、`tags`、`cover`、`summary`、`lang`、`seo` 和 `sources`（填写后会渲染文末参考资料列表）。
 - **改页面配置**：打开碎碎念、常用网站、友链或关于页，点击右侧铅笔即可直接编辑对应的 YAML 文件，支持中英文文件切换、语法检查和 `Shift+Alt+F` 一键格式化。
-- **可选图床与生图**：如果希望在编辑器里直接上传封面图到腾讯云 COS 或生成配图，按 `.env.example` 中的注释补全 `NUXT_COS_*` 和 OpenAI 兼容生图服务配置后重启 `pnpm dev` 即可，真实密钥只保留在本地 `.env` 中，不要提交进仓库。
+- **压缩图片**：在文章编辑器的「正文配图」里选「本地图片」，点「压缩下载」即可保存副本，无需配置图床。选择「插入正文」或上传封面时，开发服务会先压缩再上传。支持 20 MB、4800 万像素以内的 PNG、JPEG、WebP、GIF 和 AVIF。静态图片按原比例缩小，封面限制在 1920 × 1920 以内，正文为长截图保留最多 2560 × 8192。仅当 WebP 更小时采用压缩结果，动图保留原文件。
+- **图床与签名预览**　按 `.env.example` 填写 `NUXT_COS_*` 并重启 `pnpm dev`。本地服务对桶内 `covers/` 下的图片签名读取，需要 `GetObject` 和上传用的 `PutObject` 权限。若公开域名附带目录，该目录也会作为桶内前缀。文章和导出文件保留永久地址。发布时，文章中的 COS 配图和封面使用站内副本，抓取图片无需携带来源页或临时签名。
+- **可选生图**：如需生成图片，再按 `.env.example` 配置 OpenAI 兼容生图服务。所有密钥只保留在本地 `.env` 中，不要提交进仓库。
 
 ### 3. 静态构建与部署
 
@@ -192,7 +194,6 @@ pnpm dev
 
 ```bash
 pnpm generate
-pnpm check:seo
 pnpm preview
 ```
 
@@ -210,6 +211,16 @@ docker run -d --name kertoriy-blog --pull=always --restart unless-stopped \
 Docker 自动创建命名卷以保存证书和运行状态。默认域名为 `kertoriy.cn`，解析到服务器并开放 80、443 端口后由 Caddy 管理 HTTPS。内网可通过服务器 IP 访问 HTTP。部署自己的站点时，请先构建自己的镜像，并通过 `docker run -e BLOG_DOMAIN=blog.example.com` 指定域名。
 
 也可以单独下载 [caddy.yaml](./deploy/single-container/caddy.yaml)，在其所在目录执行 `docker compose -f caddy.yaml up -d`。每次执行都会拉取 `latest`，镜像变更时会重建容器。两种启动方式任选其一，以免占用相同端口。
+
+#### 搜索收录和图片发布
+
+`pnpm generate` 会同步文章图片、预渲染页面、生成 `sitemap.xml` 与 `robots.txt`，最后执行 `pnpm check:seo`。检查覆盖规范网址、结构化数据、分享卡片、图片文件和从首页经文库、归档到文章的普通链接。构建和启动容器都不会向搜索引擎推送网址。
+
+- **文章信息**　可以在 Markdown 的 Frontmatter 中填写 `seo.title`、`seo.description` 和 `updated`（实际修改日期，格式为 `YYYY-MM-DD`）。`seo.noindex: true` 可将文章排除在站点地图和推送清单之外。只有界面翻译时，文章的规范地址以原文 `lang` 为准，默认使用中文地址。
+- **图片缓存**　添加 COS 正文图后，先在有读取权限的机器上运行 `pnpm images:sync` 或 `pnpm generate`。将 `app/content/article-images/` 和上传封面时生成的 `app/content/cover-previews/` 随文章保留。Docker 构建复用这些文件，禁止传入 COS 凭据。
+- **可选推送**　在发布机的 `.env` 中设置独立的 `INDEXNOW_KEY`，例如用 `openssl rand -hex 16` 生成一次并保留。此值将作为公开验证文件随站点发布。按 [caddy.yaml](./deploy/single-container/caddy.yaml) 的注释通过 `INDEXNOW_VERIFICATION` 构建参数传入镜像。百度的 `BAIDU_PUSH_TOKEN` 属于私密令牌，只放在发布机。
+
+在发布机运行 `pnpm seo:submit` 可离线预览变动。服务器拉取新镜像后，再在同一工作区运行 `pnpm seo:submit --submit`。脚本会比对线上和本地的发布清单，核对页面状态和规范网址，然后按已配置的平台增量提交。请保留 `.data/search-submissions/` 中的提交记录。也可以直接在搜索引擎的站长平台提交站点根目录下的 `sitemap.xml`。
 
 #### 运行时间和访问统计
 

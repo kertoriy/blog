@@ -10,10 +10,13 @@ const { siteConfig } = useBlogContent()
 const props = defineProps<{ cover: string, preview?: string, alt: string }>()
 const baseURL = useRuntimeConfig().app.baseURL
 const defaultCover = resolveArticleCover('', baseURL)
+const previewSource = useArticleImageSource()
 // 首屏 HTML 直接引用本地 WebP，只有加载失败才请求原图，最终回退到站点默认封面。
 const sources = computed(() => {
-  const original = bucketCoverAddress(props.cover, siteConfig.value.coverDomains) || resolveArticleCover(props.cover, baseURL)
-  return [...new Set([props.preview || original, original, defaultCover])]
+  const source = resolveArticleCover(props.cover, baseURL)
+  const original = bucketCoverAddress(source, siteConfig.value.coverDomains) || source
+  const preview = previewSource(source)
+  return [...new Set([props.preview || preview, preview, original, defaultCover])]
 })
 const image = useTemplateRef<HTMLImageElement>('image')
 const current = ref(0)

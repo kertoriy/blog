@@ -1,7 +1,7 @@
 <template>
   <div class="blog-home flex w-full flex-col">
     <!-- 首页首屏 -->
-    <section class="blog-welcome relative isolate grid w-full snap-start items-center overflow-hidden rounded-t-panel bg-canvas" aria-labelledby="blog-welcome-title">
+    <section class="blog-welcome relative isolate grid min-h-(--home-screen-h) w-full snap-start items-center overflow-hidden rounded-t-panel bg-canvas" aria-labelledby="blog-welcome-title">
       <div class="blog-welcome-backdrop pointer-events-none absolute inset-0 z-0 overflow-hidden @max-[680px]/blog-content:bottom-auto" aria-hidden="true">
         <span class="blog-welcome-aura absolute -right-12 top-1/2 h-[min(88dvh,680px)] w-[min(68vw,680px)] -translate-y-1/2 rounded-full" />
         <img
@@ -48,93 +48,87 @@
       </div>
     </section>
 
-    <div class="flex min-h-(--home-screen-h) flex-col">
-      <!-- 统计卡片只展示数据，避免查看或选取数字时误触跳转。 -->
-      <section id="site-stats" class="blog-stats-section flex w-full snap-start flex-col px-5 py-4 pb-8 max-[52rem]:scroll-mt-13" aria-labelledby="blog-stats-title">
-        <header class="blog-section-bar sticky top-0 max-[52rem]:top-13 z-20 -mx-2 flex bg-canvas/90 px-2 py-1.5 backdrop-blur-md">
-          <h2 id="blog-stats-title" class="ui-tag">
-            <ChartColumn :size="15" aria-hidden="true" />{{ t('home.stats') }}
-          </h2>
-        </header>
+    <!-- 宽屏上，图表区与两排技术栈按 2:1 分配余高。窄屏改为四排，按内容自然展开。 -->
+    <section id="site-stats" class="blog-stats-section flex min-h-(--home-screen-h) w-full snap-start flex-col gap-4 px-5 py-4 @max-[864px]/blog-content:px-4" aria-labelledby="blog-stats-title">
+      <h2 id="blog-stats-title" class="ui-tag">
+        <ChartColumn :size="15" aria-hidden="true" />{{ t('home.stats') }}
+      </h2>
 
-        <HomeStatsCharts :daily="daily" :hourly="hourly" :loading="loading">
-          <div
-            v-for="item in trafficCards"
-            :key="item.key"
-            class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-sm/blog-content:px-3"
-          >
-            <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
-              <span>{{ item.label }}</span>
-              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><component :is="item.icon" :size="16" aria-hidden="true" /></span>
-            </div>
-            <p class="blog-stat-value m-0 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl @max-[360px]/blog-content:text-xl">
-              {{ item.value }}<span v-if="item.unit" class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ item.unit }}</span>
-            </p>
-            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ item.detail }}</p>
+      <HomeStatsCharts :daily="daily" :hourly="hourly" :loading="loading">
+        <div
+          v-for="item in trafficCards"
+          :key="item.key"
+          class="blog-stat-card flex min-w-0 flex-col justify-center gap-2 px-5 py-2.5 @max-[864px]/blog-content:px-4 @max-sm/blog-content:px-3"
+        >
+          <div class="blog-stat-top flex items-center justify-between gap-1">
+            <span>{{ item.label }}</span>
+            <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center @max-sm/blog-content:size-7"><component :is="item.icon" :size="18" aria-hidden="true" /></span>
           </div>
+          <p class="blog-stat-value m-0">
+            {{ item.value }}<span v-if="item.unit" class="blog-stat-unit ml-1.5">{{ item.unit }}</span>
+          </p>
+        </div>
 
-          <div class="blog-stat-card flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-canvas p-6 transition-[border-color,box-shadow] duration-200 ease-out @max-[864px]/blog-content:p-4 @max-[680px]/blog-content:col-span-full @max-sm/blog-content:px-3">
-            <div class="blog-stat-top flex items-center justify-between gap-1 font-medium text-ink-muted">
-              <span>{{ t('home.uptime') }}</span>
-              <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center rounded-full @max-sm/blog-content:size-7"><Timer :size="16" aria-hidden="true" /></span>
-            </div>
-            <p class="blog-stat-value m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink @max-[864px]/blog-content:text-3xl @max-[680px]/blog-content:text-2xl">
-              <template v-if="uptime">
-                <span>{{ uptime.days }}<span class="ml-1.5 text-sm font-normal text-ink-muted @max-[680px]/blog-content:text-xs">{{ t('unit.days', uptime.days) }}</span></span>
-                <span class="text-[0.7em]">{{ uptime.clock }}</span>
-              </template>
-              <template v-else>—</template>
-            </p>
-            <p class="blog-stat-sub m-0 tabular-nums text-ink-muted">{{ launchTime ? t('home.launched', { time: launchTime }) : '—' }}</p>
+        <div class="blog-stat-card flex min-w-0 flex-col justify-center gap-2 px-5 py-2.5 @max-[864px]/blog-content:px-4 @max-sm/blog-content:px-3 @max-[680px]/blog-content:col-span-full @max-[680px]/blog-content:flex-row @max-[680px]/blog-content:items-center @max-[680px]/blog-content:justify-between">
+          <div class="blog-stat-top flex items-center justify-between gap-1 @max-[680px]/blog-content:flex-row-reverse @max-[680px]/blog-content:gap-2">
+            <span>{{ t('home.uptime') }}</span>
+            <span class="blog-stat-icon inline-grid size-8 shrink-0 place-items-center @max-sm/blog-content:size-7"><Timer :size="18" aria-hidden="true" /></span>
           </div>
-        </HomeStatsCharts>
-      </section>
+          <p class="blog-stat-value m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <template v-if="uptime">
+              <span>{{ uptime.days }}<span class="blog-stat-unit ml-1.5">{{ t('unit.days', uptime.days) }}</span></span>
+              <span class="text-[0.7em]">{{ uptime.clock }}</span>
+            </template>
+            <template v-else>—</template>
+          </p>
+        </div>
+      </HomeStatsCharts>
 
-      <!-- 本站技术栈 -->
-      <section id="site-stack" class="blog-stack-section flex w-full flex-col gap-5 px-5 pt-2 pb-10" aria-labelledby="blog-stack-title">
-        <header class="blog-section-bar sticky top-0 max-[52rem]:top-13 z-20 -mx-2 flex justify-center bg-canvas/90 px-2 py-2.5 backdrop-blur-md">
-          <h2 id="blog-stack-title" class="blog-pill-label m-0 inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-secondary rounded-full">
-            <i class="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-            {{ t('home.stack') }}
-          </h2>
-        </header>
-
-        <ul class="blog-stack-grid m-0 grid list-none grid-cols-4 gap-3 p-0 @max-[920px]/blog-content:grid-cols-2 @max-[560px]/blog-content:grid-cols-1">
-          <li v-for="item in siteStackItems" :key="item.name" class="blog-stack-item flex min-w-0 items-center gap-3 rounded-[14px] border border-transparent px-3.5 py-3">
-            <span class="blog-stack-icon inline-grid shrink-0 place-items-center rounded-[10px] border border-border/75 bg-canvas size-9" aria-hidden="true">
-              <img v-if="item.logo" :src="resolveAsset(item.logo)" :alt="item.name" class="size-5 object-contain" loading="lazy">
-              <component :is="item.icon" v-else :size="18" :stroke-width="1.8" class="text-accent-ink" />
-            </span>
-            <div class="blog-stack-info flex min-w-0 flex-1 flex-col gap-0.5">
-              <div class="blog-stack-head flex items-center justify-between gap-1.5">
-                <span class="blog-stack-name truncate text-[13px] font-semibold leading-tight text-ink">{{ item.name }}</span>
-                <span class="blog-stack-version shrink-0 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-medium leading-none text-accent-ink">{{ item.version }}</span>
-              </div>
-              <span class="blog-stack-role truncate text-[11.5px] leading-snug text-ink-muted">{{ t(item.roleKey) }}</span>
+      <!-- 窄卡将用途说明保留给读屏器。用卡片作为定位容器，避免隐藏文本撑高整个窗口。 -->
+      <ul id="site-stack" class="blog-stack-grid m-0 grid auto-rows-fr grid-cols-4 gap-3 p-0 @min-[760px]/blog-content:flex-[1_1_0px] @max-[760px]/blog-content:grid-cols-2 @max-[480px]/blog-content:gap-2" :aria-label="t('home.stack')">
+        <li
+          v-for="item in siteStackItems" :key="item.name"
+          class="blog-stack-item @container/tech relative flex min-w-0 items-center gap-3 px-4 py-3 @max-[760px]/blog-content:py-[clamp(1rem,2.25dvh,1.5rem)] @max-[1000px]/blog-content:gap-2 @max-[1000px]/blog-content:px-3 @max-[480px]/blog-content:px-2.5 @max-[480px]/blog-content:py-3.5"
+        >
+          <span class="blog-stack-icon grid size-8 shrink-0 place-items-center @max-[220px]/tech:size-6" aria-hidden="true">
+            <img v-if="item.logo" :src="resolveAsset(item.logo)" alt="" class="size-full object-contain" loading="lazy">
+            <component :is="item.icon" v-else class="size-full" :stroke-width="1.75" />
+          </span>
+          <div class="blog-stack-info flex min-w-0 flex-1 flex-col gap-1">
+            <div class="blog-stack-head flex items-center justify-between gap-1.5 @max-[192px]/tech:flex-col @max-[192px]/tech:items-start @max-[192px]/tech:gap-1">
+              <span class="blog-stack-name">{{ item.name }}</span>
+              <span class="blog-stack-version shrink-0 px-2 py-0.5">{{ item.version }}</span>
             </div>
-          </li>
-        </ul>
-      </section>
+            <span class="blog-stack-role @max-[192px]/tech:sr-only">{{ t(item.roleKey) }}</span>
+          </div>
+        </li>
+      </ul>
 
-      <section v-if="siteGitHubLink" class="blog-open-source mx-5 mb-8 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border px-5 py-4" aria-labelledby="blog-open-source-title">
+      <section
+        v-if="siteGitHubLink"
+        class="blog-open-source flex min-h-[clamp(4.5rem,11dvh,7.5rem)] w-full flex-wrap items-center justify-between gap-4 px-5 py-3 @max-[680px]/blog-content:p-4"
+        aria-labelledby="blog-open-source-title"
+      >
         <div class="blog-open-source-copy flex min-w-0 items-center gap-3">
-          <span class="blog-open-source-icon inline-grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-canvas text-accent-ink" aria-hidden="true"><Code2 :size="20" /></span>
+          <span class="blog-open-source-icon inline-grid size-12 shrink-0 place-items-center @max-[480px]/blog-content:size-10" aria-hidden="true">
+            <Code2 :size="22" />
+          </span>
           <div>
-            <h2 class="m-0 text-sm font-semibold text-ink" id="blog-open-source-title">{{ siteGitHubLink.isRepository ? t('home.openSource') : 'GitHub' }}</h2>
-            <p class="mt-1 mb-0 text-xs leading-relaxed text-ink-muted">{{ siteGitHubLink.isRepository ? t('home.repoIntro') : t('home.githubIntro') }}</p>
+            <h3 id="blog-open-source-title" class="m-0">{{ siteGitHubLink.isRepository ? t('home.openSource') : 'GitHub' }}</h3>
+            <p class="mt-1 mb-0">{{ siteGitHubLink.isRepository ? t('home.repoIntro') : t('home.githubIntro') }}</p>
           </div>
         </div>
         <a
           :href="siteGitHubLink.href"
           target="_blank"
           rel="noopener noreferrer"
-          class="blog-open-source-link inline-flex items-center gap-2 rounded-full border border-border bg-canvas px-4 py-2 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="blog-open-source-link inline-flex min-h-10 max-w-full items-center justify-center gap-2 px-5 py-2 @max-[600px]/blog-content:min-h-11 @max-[600px]/blog-content:w-full"
         >
-          <span>GitHub · {{ siteGitHubLink.label }}</span>
+          <span class="truncate">GitHub · {{ siteGitHubLink.label }}</span>
           <ArrowUpRight :size="15" aria-hidden="true" />
         </a>
       </section>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -159,24 +153,18 @@ const { t, n } = useI18n()
 const { siteConfig, siteGitHubLink } = useBlogContent()
 
 const baseURL = useRuntimeConfig().app.baseURL
-const { counts, uptime, launchTime, daily, hourly, firstToday, loading } = useSiteMetrics()
+const { counts, uptime, daily, hourly, loading } = useSiteMetrics()
 
-const trafficCards = computed(() => {
-  const today = daily.value.at(-1)
-  return (['views', 'visitors'] as const).map(key => {
-    const total = counts.value[key]
-    const delta = today?.[key]
-    const period = firstToday.value ? t('home.since', { time: firstToday.value }) : t('home.today')
-    return {
-      key,
-      icon: key === 'views' ? Eye : UsersRound,
-      label: key === 'views' ? t('home.totalViews') : t('home.totalVisitors'),
-      value: total === null ? '—' : n(total),
-      unit: total === null ? '' : t('unit.' + key, total),
-      detail: delta == null ? t(key === 'views' ? 'home.allPages' : 'home.uniqueBrowsers') : period + ' +' + n(delta)
-    }
-  })
-})
+const trafficCards = computed(() => (['views', 'visitors'] as const).map(key => {
+  const total = counts.value[key]
+  return {
+    key,
+    icon: key === 'views' ? Eye : UsersRound,
+    label: key === 'views' ? t('home.totalViews') : t('home.totalVisitors'),
+    value: total === null ? '—' : n(total),
+    unit: total === null ? '' : t('unit.' + key, total)
+  }
+}))
 
 const defaultHeroImage = resolveAsset(defaultSiteHeroImage)
 const heroPortrait = ref(resolveSiteHeroImage(baseURL, siteConfig.value))
@@ -224,9 +212,9 @@ function restoreHeroImage() {
 </script>
 
 <style>
-/* 首页首屏与站点统计。 */
+@reference "../assets/css/main.css";
 
-/* 首屏与统计区靠近视口顶部时吸附，其他内容保持自由滚动。 */
+/* 各屏靠近内容区顶部时才吸附，保留手动滚动和拖动滚动条的自由。 */
 
 .blog-sheet:has(.blog-home) {
   scroll-behavior: smooth;
@@ -242,6 +230,7 @@ function restoreHeroImage() {
 }
 
 .blog-home {
+  /* 外壳留白、顶栏、间距和内容面板边框合计 58px。 */
   --home-screen-h: calc(100dvh - 58px);
 }
 
@@ -251,7 +240,6 @@ Section 1：首屏背景与内容
 
 .blog-welcome {
   --home-hero-gutter: clamp(1.5rem, 4.6cqi, 3.75rem);
-  min-height: var(--home-screen-h);
 }
 
 .blog-welcome-aura {
@@ -301,12 +289,8 @@ Section 1：首屏背景与内容
 Section 2：站点统计
 ========================================================= */
 
-.blog-pill-label {
-  background-color: var(--ui-bar-bg);
-}
-
 .blog-stat-card {
-  border-color: var(--ui-border);
+  @apply rounded-card border border-border bg-canvas transition-[border-color,box-shadow] duration-200 ease-out;
   box-shadow: 0 0 0 4px var(--ui-hover-ring-fill), 0 0 0 5px var(--ui-hover-ring-edge);
 }
 
@@ -315,29 +299,61 @@ Section 2：站点统计
   box-shadow: 0 0 0 4px var(--ui-hover-ring-fill-strong), 0 0 0 5px var(--ui-hover-ring-edge-strong);
 }
 
+.blog-stat-top {
+  @apply font-medium text-ink-muted;
+}
+
 .blog-stat-icon {
-  color: var(--ui-ink-secondary);
+  @apply rounded-full text-ink-secondary;
   background-color: var(--ui-bar-bg);
 }
 
-/* =========================================================
-Section 3：本站技术栈
-========================================================= */
+.blog-stat-value {
+  @apply font-semibold leading-none tabular-nums tracking-tight text-ink;
+  font-size: clamp(1.75rem, 3cqi, 2.25rem);
+  overflow-wrap: anywhere;
+}
 
-.blog-stack-item {
+.blog-stat-unit {
+  @apply text-sm font-normal text-ink-muted;
+}
+
+/* 技术栈与源码入口紧接趋势图，卡片高度随内容变化。 */
+.blog-stack-item, .blog-open-source {
+  @apply rounded-2xl border border-border;
   background-color: var(--ui-bar-bg);
+}
+
+.blog-stack-icon {
+  @apply text-accent-ink;
+}
+
+.blog-stack-name {
+  @apply text-sm font-semibold leading-tight text-ink;
+}
+
+.blog-stack-role {
+  @apply text-xs leading-snug text-ink-muted;
 }
 
 .blog-stack-version {
-  background-color: var(--ui-accent-soft);
+  @apply rounded-full bg-accent-soft font-mono text-[0.6875rem] font-medium leading-tight text-accent-ink;
 }
 
-.blog-open-source {
-  background-color: var(--ui-bar-bg);
+.blog-open-source-icon {
+  @apply rounded-xl border border-border bg-canvas text-accent-ink;
+}
+
+.blog-open-source-copy h3 {
+  @apply text-base font-semibold leading-tight text-ink;
+}
+
+.blog-open-source-copy p {
+  @apply text-[13px] leading-relaxed text-ink-muted;
 }
 
 .blog-open-source-link {
-  outline-color: var(--ui-accent);
+  @apply rounded-full border border-border bg-canvas text-[13px] font-medium text-ink-secondary transition-colors duration-200 hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
 }
 
 @media (width < 52rem) {
@@ -348,8 +364,27 @@ Section 3：本站技术栈
   .blog-sheet:has(.blog-home) {
     scroll-snap-type: none;
   }
-  .blog-welcome {
-    min-height: calc(100dvh - 64px);
+  /* 移动端由整个窗口滚动，遮住吸附后可能透过顶栏上沿和圆角的上一屏文字。 */
+  .blog-shell:has(.blog-home)::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: 52px;
+    z-index: 19;
+    pointer-events: none;
+    background: var(--ui-chrome);
+  }
+  .blog-home > section, .blog-stack-grid {
+    scroll-margin-top: 53px;
+  }
+}
+
+@container blog-content (width < 864px) {
+  .blog-stat-value {
+    font-size: clamp(1.375rem, 5.8cqi, 1.875rem);
+  }
+  .blog-stat-unit {
+    @apply text-xs;
   }
 }
 

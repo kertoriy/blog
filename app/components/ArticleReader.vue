@@ -4,7 +4,7 @@
     <div :lang="article.lang">
       <slot>
         <!-- eslint-disable-next-line vue/no-v-html -->
-        <div ref="readingProse" class="md-prose" v-html="article.html" />
+        <div ref="readingProse" class="md-prose" v-html="readingHtml" />
       </slot>
     </div>
 
@@ -44,9 +44,21 @@
 <script setup lang="ts">
 import { ArrowUpRight, Link2 } from 'lucide-vue-next'
 import type { BlogArticle } from '~/utils/articles'
+import { renderMarkdown } from '~/utils/markdown'
 
 const props = defineProps<{ article: BlogArticle }>()
 const { t, locale } = useI18n()
+const { baseURL } = useRuntimeConfig().app
+const resolveImage = useArticleImageSource()
+const readingHtml = computed(() => {
+  const { article } = props
+  if (baseURL === '/' && !article.html.includes('src="https://')) return article.html
+  // 生产构建优先使用站内资源。只替换渲染地址，下载的 Markdown 仍保留永久链接。
+  return renderMarkdown(article.body, {
+    baseURL, belowTitle: true, lang: article.lang,
+    resolveImage: src => article.images?.[src] ?? resolveImage(src)
+  }).html
+})
 const readingProse = ref<HTMLElement | null>(null)
 const copyTimers = new Map<HTMLButtonElement, ReturnType<typeof setTimeout>>()
 
@@ -150,7 +162,7 @@ function addCodeCopyButtons() {
 
 // 正文由 v-html 更新；按钮仅附加到阅读内容，避免改动 Tiptap 的文档和保存结果。
 onMounted(() => {
-  watch([() => props.article.html, locale, readingProse], addCodeCopyButtons, { immediate: true, flush: 'post' })
+  watch([readingHtml, locale, readingProse], addCodeCopyButtons, { immediate: true, flush: 'post' })
 })
 onBeforeUnmount(clearCopyTimers)
 </script>

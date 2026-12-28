@@ -42,7 +42,7 @@
     </button>
     <input ref="fileInput" hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" @change="fileSelected">
     <p v-if="!panel && error" role="alert" class="mt-1.5 text-xs text-ink-secondary">{{ t(error) }}</p>
-    <p v-if="!panel && notice" role="status" class="mt-1.5 text-xs text-accent-ink">{{ t(notice) }}</p>
+    <p v-if="!panel && notice" role="status" class="mt-1.5 text-xs text-accent-ink">{{ notice }}</p>
 
     <!-- 文章信息会在侧栏和移动端弹窗之间迁移。封面弹窗独立挂载，切换布局不打断生成。 -->
     <Teleport v-if="panel" to="body">
@@ -181,7 +181,7 @@ import {
   AlignLeft, ArrowLeft, Check, Cpu, EggFried, Folder, Globe, Image as ImageIcon, ImageOff,
   LoaderCircle, RotateCcw, Save, Scan, Settings2, Upload, X
 } from 'lucide-vue-next'
-import { bucketCoverAddress, coverFolderPattern, coverMaxBytes, coverModelPattern, coverSizes, type CoverStatus } from '#shared/articleCover'
+import { bucketCoverAddress, coverFolderPattern, coverMaxBytes, coverModelPattern, coverSizes, imageSavingsPercent, type ArticleImageUpload, type CoverStatus } from '#shared/articleCover'
 import { resolveArticleCover } from '~/utils/articles'
 
 const props = defineProps<{ title: string, summary: string }>()
@@ -194,13 +194,16 @@ const status = ref<CoverStatus>()
 const failedPreviews = reactive(new Set<string>())
 const loadedPreview = ref('')
 const source = computed(() => resolveArticleCover(cover.value, baseURL))
-// 自定义域名失效时尝试预览原图，阅读过程不会改变文章中保存的封面地址。
-const fallback = computed(() => failedPreviews.has(source.value) ? bucketCoverAddress(source.value, status.value?.domains) : '')
-const preview = computed(() => fallback.value || source.value)
-const broken = computed(() => failedPreviews.has(preview.value))
+const previewSource = useArticleImageSource()
+// 签名读取不可用时仍尝试已保存的公开地址和桶地址。
+const preview = computed(() => {
+  const sources = [previewSource(source.value), source.value, bucketCoverAddress(source.value, status.value?.domains)]
+  return sources.find(url => url && !failedPreviews.has(url)) || ''
+})
+const broken = computed(() => !preview.value)
 const dragging = ref(false)
 watch(source, () => {
-  // 两个地址均失败时停止重试，切换封面后再允许加载。
+  // 切换封面后再允许加载之前失败的地址。
   failedPreviews.clear()
   if (loadedPreview.value !== source.value) loadedPreview.value = ''
 })
@@ -275,8 +278,8 @@ function openPanel(next: Panel) {
   panel.value = next
 }
 
-function showNotice(key: string) {
-  notice.value = key
+function showNotice(message: string) {
+  notice.value = message
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => { notice.value = '' }, 4000)
 }
@@ -305,7 +308,7 @@ function saveSettings() {
   leavePanel()
   try {
     localStorage.setItem(settingsKey, JSON.stringify(preferences))
-    if (!panel.value) showNotice('cover.settingsApplied')
+    if (!panel.value) showNotice(t('cover.settingsApplied'))
   }
   catch { error.value = 'cover.storageError' }
 }
@@ -350,6 +353,7 @@ async function run(action: 'generate' | 'upload', work: (signal: AbortSignal) =>
   request = controller
   busy.value = true
   uploading.value = action === 'upload'
+  notice.value = ''
   error.value = ''
   try {
     await work(controller.signal)
@@ -413,15 +417,18 @@ function upload(image?: Blob) {
         return
       }
     }
-    const { url } = await $fetch<{ url: string }>(endpoint, {
+    const result = await $fetch<ArticleImageUpload>(endpoint, {
       method: 'PUT', body: image, retry: 0, signal,
       headers: { 'Content-Type': 'application/octet-stream', 'X-Cover-Folder': preferences.folder }
     })
     signal.throwIfAborted()
     // 仅成功上传后更新父表单。失败时保留旧地址和 AI 候选图，可直接重试上传。
+    const { url } = result
     cover.value = preferences.useBucket ? bucketCoverAddress(url, status.value?.domains) || url : url
     if (image === candidate.value) discardCandidate()
     if (panel.value) closePanel()
+    const percent = imageSavingsPercent(result)
+    if (percent) showNotice(t('imagePanel.compressed', { percent }))
   })
 }
 
