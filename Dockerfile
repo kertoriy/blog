@@ -22,11 +22,20 @@ RUN pnpm generate
 # =========================================================
 # Stage 2: 极简 Caddy 2 Alpine 镜像托管静态产物（支持自动 HTTPS）
 # =========================================================
-FROM caddy:2-alpine AS runner
+FROM caddy:2-alpine AS runtime
 
-COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=builder /app/.output/public /srv/blog
 
 EXPOSE 80 443 443/udp
 
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+
+# 根目录 Compose 用于从源码构建，保留 SITE_ADDRESS 和本地 HTTP 预览。
+FROM runtime AS preview
+COPY Caddyfile /etc/caddy/Caddyfile
+
+# 默认构建的发布镜像可独立运行，服务器无需准备配置文件。
+FROM runtime AS production
+COPY deploy/single-container/Caddyfile /etc/caddy/Caddyfile
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]

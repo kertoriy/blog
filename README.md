@@ -196,7 +196,24 @@ pnpm check:seo
 pnpm preview
 ```
 
-仓库自带多阶段 [Dockerfile](./Dockerfile)、[Caddyfile](./Caddyfile) 与 [docker-compose.yml](./docker-compose.yml)。如果要部署到自己的服务器，在 `.env` 里把 `SITE_ADDRESS` 改成已解析的域名（同时配置 `HTTP_PORT=80`、`HTTPS_PORT=443`），执行一条命令即可完成静态构建，并由 Caddy 自动签发和续期 HTTPS 证书：
+#### 直接运行已发布的镜像
+
+默认的 [Dockerfile](./Dockerfile) 构建目标把静态站点、Caddy、[生产配置](./deploy/single-container/Caddyfile) 和健康检查打进同一个镜像。服务器无需下载源码、Caddyfile 或 `.env`。有私有仓库拉取权限的用户首次使用时先执行 `docker login ccr.ccs.tencentyun.com`。
+
+```bash
+docker run -d --name kertoriy-blog --pull=always --restart unless-stopped \
+  -p 80:80 -p 443:443 -p 443:443/udp \
+  -v kertoriy-caddy_caddy_data:/data -v kertoriy-caddy_caddy_config:/config \
+  ccr.ccs.tencentyun.com/kertoriy/blog:latest
+```
+
+Docker 自动创建命名卷以保存证书和运行状态。默认域名为 `kertoriy.cn`，解析到服务器并开放 80、443 端口后由 Caddy 管理 HTTPS。内网可通过服务器 IP 访问 HTTP。部署自己的站点时，请先构建自己的镜像，并通过 `docker run -e BLOG_DOMAIN=blog.example.com` 指定域名。
+
+也可以单独下载 [caddy.yaml](./deploy/single-container/caddy.yaml)，在其所在目录执行 `docker compose -f caddy.yaml up -d`。每次执行都会拉取 `latest`，镜像变更时会重建容器。两种启动方式任选其一，以免占用相同端口。
+
+#### 从源码构建和预览
+
+根目录的 [docker-compose.yml](./docker-compose.yml) 使用 `preview` 构建目标，将[预览配置](./Caddyfile) 打入镜像。默认通过 HTTP 访问，也可用 `SITE_ADDRESS`、`HTTP_PORT` 和 `HTTPS_PORT` 自定义监听地址及端口。
 
 ```bash
 docker compose up -d --build

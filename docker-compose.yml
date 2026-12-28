@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: preview
       args:
         NUXT_APP_BASE_URL: ${NUXT_APP_BASE_URL:-/}
     container_name: ker-edit-blog-caddy
@@ -14,7 +15,6 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     healthcheck:

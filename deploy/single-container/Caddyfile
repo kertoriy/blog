@@ -1,4 +1,4 @@
-# 博客已在镜像构建时生成。直接读取镜像内的文件，不需要宿主机网站目录。
+# 发布时由 Dockerfile 复制到镜像内，服务器无需挂载 Caddyfile。
 (blog) {
 	root * /srv/blog
 	encode zstd gzip
@@ -38,7 +38,9 @@
 	import blog
 }
 
-# 容器健康检查固定使用回环地址。可通过 BLOG_LAN_HOST 指定内网访问地址。
-http://127.0.0.1, http://{$BLOG_LAN_HOST:localhost} {
+# 域名的自动 HTTPS 跳转优先于此兜底站点。内网和容器健康检查可直接通过 HTTP 访问。
+:80 {
+	@external not remote_ip private_ranges
+	redir @external https://{$BLOG_DOMAIN:kertoriy.cn}{uri} 308
 	import blog
 }

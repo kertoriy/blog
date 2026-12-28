@@ -1,11 +1,6 @@
-# 与 Caddyfile 放在同一目录。镜像内的 Caddy 直接提供 /srv/blog 静态文件。
+# 可选的 Compose 启动方式。服务器只需本文件，镜像已包含 Caddy 配置、博客和健康检查。
 # 首次使用私有仓库时，先在服务器执行 docker login ccr.ccs.tencentyun.com
 # 每次部署执行 docker compose -f caddy.yaml up -d
-#
-# 部署自己的站点时，可在同目录的 .env 中设置以下变量：
-# BLOG_IMAGE=registry.example.com/team/blog:latest
-# BLOG_DOMAIN=blog.example.com
-# BLOG_LAN_HOST=192.168.1.10
 #
 # 发布端在项目根目录构建，同时推送版本标签与 latest（按需替换仓库、版本和架构）：
 # REPO=registry.example.com/team/blog
@@ -21,28 +16,13 @@ services:
     image: "${BLOG_IMAGE:-ccr.ccs.tencentyun.com/kertoriy/blog:latest}"
     pull_policy: always
     restart: unless-stopped
-    environment:
-      BLOG_DOMAIN: "${BLOG_DOMAIN:-kertoriy.cn}"
-      BLOG_LAN_HOST: "${BLOG_LAN_HOST:-localhost}"
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     volumes:
-      - type: bind
-        source: ./Caddyfile
-        target: /etc/caddy/Caddyfile
-        read_only: true
-        bind:
-          create_host_path: false
       - caddy_data:/data
       - caddy_config:/config
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
 
 volumes:
   caddy_data:
