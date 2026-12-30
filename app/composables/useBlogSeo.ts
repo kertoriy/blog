@@ -1,6 +1,6 @@
 import { getArticleBySlug } from '~/utils/articles'
 import { contentByLocale } from '~/utils/content'
-import { articleLocale, canonicalUrl } from '~/utils/seo/canonical'
+import { canonicalUrl, originalLocale } from '~/utils/seo/canonical'
 import { isCollection, pageMetadata, socialMetadata } from '~/utils/seo/metadata'
 import { structuredData } from '~/utils/seo/structuredData'
 
@@ -21,20 +21,21 @@ export function useBlogSeo() {
       return { htmlAttrs, meta: [{ name: 'robots', content: 'noindex' }] }
     }
 
-    const language = article ? articleLocale(article.lang) : locale.value
+    const path = article ? '/library/' + encodeURIComponent(article.slug) : page === 'index' ? '/' : '/' + page
+    const original = originalLocale(path, article?.lang)
+    const language = original ?? locale.value
     const { siteConfig: site, about } = contentByLocale[language]
     const origin = contentByLocale['zh-CN'].siteConfig.siteUrl
     const pageUrl = (path: string, code: string = language) => canonicalUrl(origin, base, path, code)
-    const path = article ? '/library/' + encodeURIComponent(article.slug) : page === 'index' ? '/' : '/' + page
     const url = pageUrl(path)
-    const label = article?.title ?? (page === 'index' ? site.name : t('nav.' + page))
+    const label = article?.title ?? (page === 'index' ? site.name : t('nav.' + page, {}, { locale: language }))
     const metadata = pageMetadata({ page, url, base, site, profile: about.profile, label, lang: article?.lang ?? language, article })
 
     // 多语言界面不代表文章有译文。只有独立维护的双语页面才声明互相对应的语言版本。
-    const alternatives = article ? [] : ['x-default', ...localeCodes.value].map(hreflang => ({
+    const alternatives = original ? [] : ['x-default', ...localeCodes.value].map(hreflang => ({
       rel: 'alternate' as const, hreflang, href: pageUrl(path, hreflang === 'x-default' ? 'zh-CN' : hreflang)
     }))
-    const ogLocales = article ? [] : localeCodes.value.filter(code => code !== language).map(code => ({
+    const ogLocales = original ? [] : localeCodes.value.filter(code => code !== language).map(code => ({
       property: 'og:locale:alternate', content: code.replaceAll('-', '_')
     }))
     const json = structuredData(metadata, pageUrl('/', 'zh-CN'), pageUrl, t('nav.library'))

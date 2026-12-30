@@ -216,7 +216,8 @@ Docker 自动创建命名卷以保存证书和运行状态。默认域名为 `ke
 
 `pnpm generate` 会同步文章图片、预渲染页面、生成 `sitemap.xml` 与 `robots.txt`，最后执行 `pnpm check:seo`。检查覆盖规范网址、结构化数据、分享卡片、图片文件和从首页经文库、归档到文章的普通链接。构建和启动容器都不会向搜索引擎推送网址。
 
-- **文章信息**　可以在 Markdown 的 Frontmatter 中填写 `seo.title`、`seo.description` 和 `updated`（实际修改日期，格式为 `YYYY-MM-DD`）。`seo.noindex: true` 可将文章排除在站点地图和推送清单之外。只有界面翻译时，文章的规范地址以原文 `lang` 为准，默认使用中文地址。
+- **中文优先**　站点地图和搜索推送推荐中文栏目及每篇文章的原文。独立翻译的英文栏目仍有自己的规范网址，可通过语言切换和 `hreflang` 被发现。双语界面共用的碎碎念以 `/notes` 为规范网址。切换推荐范围时，推送脚本会通过 `alternateUrls` 识别仍然在线的语言版本，避免误报删除。
+- **文章信息**　可以在 Markdown 的 Frontmatter 中填写 `seo.title`、`seo.description` 和 `updated`（实际修改日期，格式为 `YYYY-MM-DD`）。`seo.noindex: true` 可将文章排除在站点地图和推送清单之外。文库、归档、上下篇链接和规范地址均以原文 `lang` 为准，默认使用中文地址。
 - **图片缓存**　添加 COS 正文图后，先在有读取权限的机器上运行 `pnpm images:sync` 或 `pnpm generate`。将 `app/content/article-images/` 和上传封面时生成的 `app/content/cover-previews/` 随文章保留。Docker 构建复用这些文件，禁止传入 COS 凭据。
 - **可选推送**　在发布机的 `.env` 中设置独立的 `INDEXNOW_KEY`，例如用 `openssl rand -hex 16` 生成一次并保留。此值将作为公开验证文件随站点发布。按 [caddy.yaml](./deploy/single-container/caddy.yaml) 的注释通过 `INDEXNOW_VERIFICATION` 构建参数传入镜像。百度的 `BAIDU_PUSH_TOKEN` 属于私密令牌，只放在发布机。
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { articleLocale, canonicalUrl, publicPagePaths } from '../app/utils/seo/canonical.ts'
+import { canonicalUrl, originalLocale, publicPagePaths } from '../app/utils/seo/canonical.ts'
 import { publishedDate } from '../shared/articleDate.ts'
 import { parseMarkdownDocument } from '../app/utils/markdown.ts'
 import { configLocales } from '../shared/contentLocale.ts'
@@ -15,7 +15,7 @@ export const publicKey = process.env.INDEXNOW_KEY?.trim()
 if (publicKey && !/^[a-zA-Z0-9-]{8,128}$/.test(publicKey)) throw new Error('INDEXNOW_KEY 格式无效')
 if (!/^https?:$/.test(root.protocol) || root.username || root.password) throw new Error('站点地址不合法')
 
-// 与页面使用同一套规范地址规则。每种界面都检查，站点地图只收录有独立正文的地址。
+// 检查每种界面。主动推荐中文栏目和每篇文章的原文，译版仍允许独立收录。
 export function publishedPages() {
   const entries = new Map(publicPagePaths.map(path => [path, null]))
   for (const file of readdirSync('app/content/articles').sort()) {
@@ -32,7 +32,7 @@ export function publishedPages() {
     entries.set(path, article)
   }
   return configLocales.flatMap(({ code }) => Array.from(entries, ([path, article]) => {
-    const lang = article ? articleLocale(article.meta.lang) : code
+    const lang = originalLocale(path, article?.meta.lang) ?? code
     const canonical = canonicalUrl(site.siteUrl, base, path, lang)
     const url = canonicalUrl(site.siteUrl, base, path, code)
     const route = decodeURIComponent(new URL(url).pathname.slice(root.pathname.length))
@@ -40,9 +40,10 @@ export function publishedPages() {
     const head = html.split('</head>', 1)[0]
     const body = (html.split('<body')[1] ?? '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
     const images = [...body.matchAll(/<img\s[^>]*>/gi)].map(([tag]) => tag.match(/\ssrc="([^"]+)"/)?.[1]).filter(Boolean)
+    const indexable = !article?.meta.seo?.noindex && canonical === url
     return {
       article, code, html, head, body, path, images, canonical, url,
-      indexable: !article?.meta.seo?.noindex && canonical === url,
+      indexable, recommended: indexable && (code === 'zh-CN' || !!article),
       lastmod: publishedDate(article?.meta.updated) || publishedDate(article?.meta.date)
     }
   }))

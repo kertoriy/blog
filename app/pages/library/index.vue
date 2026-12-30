@@ -11,6 +11,7 @@
         <div v-for="(card, index) in visibleArticles" :key="card.id" class="group/card relative min-w-0" v-bind="menuBindings(card)">
           <NuxtLinkLocale
             :to="`/library/${card.slug}`"
+            :locale="articleLocale(card.lang)"
             class="ui-card-subtle article-card-hover group flex h-full flex-col overflow-hidden"
           >
             <!-- 内嵌圆角画框封面：悬停不放大图片，保持画面沉稳清晰 -->
@@ -92,6 +93,7 @@
 
 <script setup lang="ts">
 import { CalendarDays, Clock3, Ellipsis, Eye, Tag } from 'lucide-vue-next'
+import { articleLocale } from '~/utils/seo/canonical'
 import { sheetPagePath } from '~/utils/sheetScroll'
 
 // 两个地址共享文库实例。手机由窗口滚动，也只在离开或进入文库时回顶。

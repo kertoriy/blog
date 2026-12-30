@@ -8,17 +8,31 @@ import { parse } from 'yaml'
 const manifestFile = 'seo-manifest.json'
 const maxBatch = 10_000
 
+function pageUrl(url, root) {
+  const page = URL.parse(url)
+  if (!page || page.origin !== root.origin || !page.pathname.startsWith(root.pathname)
+    || /[?#]/.test(page.href) || page.username || page.password) throw new Error('发布清单含有越界或无效的网址。')
+  return page.href
+}
+
 function pageMap(manifest, root) {
   if (manifest?.site !== root.href || !Array.isArray(manifest.pages)) throw new Error('发布清单与站点不匹配。')
   const pages = new Map()
   for (const { url, hash } of manifest.pages) {
-    const page = URL.parse(url)
-    if (!page || page.origin !== root.origin || !page.pathname.startsWith(root.pathname)
-      || /[?#]/.test(page.href) || page.username || page.password || pages.has(page.href)
-      || !/^[0-9a-f]{64}$/i.test(hash)) throw new Error('发布清单含有越界、重复或无效的网址或摘要。')
-    pages.set(page.href, hash)
+    const href = pageUrl(url, root)
+    if (pages.has(href) || !/^[0-9a-f]{64}$/i.test(hash)) throw new Error('发布清单含有重复网址或无效摘要。')
+    pages.set(href, hash)
   }
   return pages
+}
+
+// 旧清单只有 pages。已发布的其他语言版本退出主动推送时，不能把它们当作死链。
+function alternateUrls(manifest, root, pages) {
+  const urls = manifest.alternateUrls ?? []
+  if (!Array.isArray(urls)) throw new Error('语言版本清单格式错误。')
+  const result = new Set(urls.map(url => pageUrl(url, root)))
+  if (result.size !== urls.length || [...result].some(url => pages.has(url))) throw new Error('语言版本清单含有重复网址。')
+  return result
 }
 
 function save(file, site, pages) {
@@ -92,6 +106,7 @@ export async function submitPages({ submit = false, directory = '.', env = proce
   if (!root.pathname.endsWith('/')) root.pathname += '/'
   const local = JSON.parse(readFileSync(join(directory, '.output/public', manifestFile), 'utf8'))
   const pages = pageMap(local, root)
+  const alternates = alternateUrls(local, root, pages)
   if (!pages.size) throw new Error('发布清单为空，请先完成静态构建。')
 
   const directoryName = join(directory, '.data', 'search-submissions')
@@ -106,7 +121,7 @@ export async function submitPages({ submit = false, directory = '.', env = proce
     engine.file = join(directoryName, siteId + '-' + engine.name + '.json')
     engine.previous = existsSync(engine.file) ? pageMap(JSON.parse(readFileSync(engine.file, 'utf8')), root) : new Map()
     engine.changed = [...pages.keys()].filter(url => pages.get(url) !== engine.previous.get(url))
-    engine.removed = [...engine.previous.keys()].filter(url => !pages.has(url))
+    engine.removed = [...engine.previous.keys()].filter(url => !pages.has(url) && !alternates.has(url))
     for (const url of engine.changed) updates.add(url)
     if (engine.name === 'IndexNow') for (const url of engine.removed) removals.add(url)
     console.log(engine.name + (engine.key ? '' : '（未配置）') + ' 新增或更新 ' + engine.changed.length
@@ -122,8 +137,11 @@ export async function submitPages({ submit = false, directory = '.', env = proce
 
   const response = await request(new URL(manifestFile, root))
   if (response.status !== 200) throw new Error('线上发布清单不可用。')
-  const online = pageMap(await response.json().catch(() => ({})), root)
-  if (online.size !== pages.size || [...pages].some(([url, hash]) => online.get(url) !== hash)) {
+  const remote = await response.json().catch(() => ({}))
+  const online = pageMap(remote, root)
+  const onlineAlternates = alternateUrls(remote, root, online)
+  if (online.size !== pages.size || [...pages].some(([url, hash]) => online.get(url) !== hash)
+    || onlineAlternates.size !== alternates.size || [...alternates].some(url => !onlineAlternates.has(url))) {
     throw new Error('线上版本与本次构建不一致，未提交网址。')
   }
   for (const url of updates) {

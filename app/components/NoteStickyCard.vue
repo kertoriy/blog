@@ -20,7 +20,7 @@
 
     <!-- 渲染器会先转义原始 HTML，避免 Markdown 内容注入页面 -->
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div class="note-body flex min-w-0 flex-1 flex-col gap-2.5 overflow-x-auto break-words" v-html="note.html" />
+    <div lang="zh-CN" class="note-body flex min-w-0 flex-1 flex-col gap-2.5 overflow-x-auto break-words" v-html="note.html" />
 
     <footer class="note-card-footer mt-auto pt-3">
       <div class="note-footer-bar flex items-center justify-between gap-2 pt-2.5">

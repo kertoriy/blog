@@ -6,6 +6,12 @@ export function articleLocale(lang: string) {
   return /^en(?:-|$)/i.test(lang) ? 'en-US' : 'zh-CN'
 }
 
+// 碎碎念共用一份中文 YAML，只有导航和筛选器翻译了。独立翻译的栏目各自保留规范网址。
+export function originalLocale(path: string, articleLang?: string) {
+  if (articleLang) return articleLocale(articleLang)
+  if (path === '/notes') return 'zh-CN'
+}
+
 // 页面、结构化数据和构建脚本都传入站内路径，不带部署目录和语言前缀。
 export function canonicalUrl(siteUrl: string, baseURL: string, path: string, locale: string) {
   const url = new URL(siteUrl)

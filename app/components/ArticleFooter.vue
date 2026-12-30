@@ -61,6 +61,7 @@
         <NuxtLinkLocale
           v-if="prevArticle"
           :to="`/library/${prevArticle.slug}`"
+          :locale="articleLocale(prevArticle.lang)"
           class="article-end-pill flex h-8 w-full min-w-0 items-center gap-2 rounded-full px-3 text-xs text-ink-secondary transition-colors duration-150 hover:text-ink"
           :title="t('article.prevTitle', { title: prevArticle.title })"
         >
@@ -113,6 +114,7 @@
         <NuxtLinkLocale
           v-if="nextArticle"
           :to="`/library/${nextArticle.slug}`"
+          :locale="articleLocale(nextArticle.lang)"
           class="article-end-pill flex h-8 w-full min-w-0 items-center gap-2 rounded-full px-3 text-xs text-right text-ink-secondary transition-colors duration-150 hover:text-ink"
           :title="t('article.nextTitle', { title: nextArticle.title })"
         >
@@ -147,6 +149,7 @@ import {
 } from 'lucide-vue-next'
 import { resolveSiteHeroImage } from '~/utils/content'
 import type { BlogArticle } from '~/utils/articles'
+import { articleLocale } from '~/utils/seo/canonical'
 
 const { t } = useI18n()
 const { siteConfig } = useBlogContent()

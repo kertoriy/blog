@@ -44,7 +44,7 @@ const request = mock.method(globalThis, 'fetch', async (input, options) => {
   if (url.href === site + 'seo-manifest.json') return Response.json(remote)
   if (url.href === site + env.INDEXNOW_KEY + '.txt') return new Response(key)
   const post = url.href === article
-  const html = '<head>' + (post ? meta : '') + '<link href="' + (post ? canonical : site) + '" rel="canonical"></head>'
+  const html = '<head>' + (post ? meta : '') + '<link href="' + (post ? canonical : url.href) + '" rel="canonical"></head>'
   return new Response(html, { status: post ? articleStatus : 200, headers: {
     'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': post ? header : ''
   } })
@@ -120,6 +120,30 @@ try {
   write(manifest)
   await send()
   assert.equal(posts.length, 8)
+  // 升级前两种语言均已推送。调整推荐范围时，不向任一平台报删仍可收录的英文版。
+  const english = site + 'en-US'
+  remote = { site, pages: [...pages, { url: english, hash: 'e'.repeat(64) }] }
+  write(remote)
+  await send()
+  assert.deepEqual(JSON.parse(posts[8].body).urlList, [english])
+  const before = request.mock.callCount()
+  const primary = { site, pages, alternateUrls: [english] }
+  write(primary)
+  await send()
+  assert.equal(request.mock.callCount(), before)
+  pages[0].hash = 'f'.repeat(64)
+  write(primary)
+  remote = { site, pages }
+  await assert.rejects(send(), /版本与本次构建不一致/)
+  remote = primary
+  await send()
+  assert.equal(posts.length, 12)
+  assert.deepEqual(JSON.parse(posts[10].body).urlList, [site])
+  assert.equal(posts[11].body, site)
+  write({ ...primary, alternateUrls: [site] })
+  await assert.rejects(send(), /重复网址/)
+  write({ ...primary, alternateUrls: ['https://other.example/en-US'] })
+  await assert.rejects(send(), /越界/)
   assert.ok(log.mock.calls.every(call => !JSON.stringify(call.arguments).includes(env.BAIDU_PUSH_TOKEN)))
 }
 finally {
@@ -127,4 +151,4 @@ finally {
   log.mock.restore()
   rmSync(directory, { recursive: true })
 }
-console.log('搜索推送离线检查通过，覆盖预览、上线校验、增量、删除和失败重试。')
+console.log('搜索推送离线检查通过，覆盖预览、上线校验、语言版本迁移、增量、删除和失败重试。')

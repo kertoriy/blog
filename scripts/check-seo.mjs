@@ -10,16 +10,20 @@ import { base, output, publicKey, publishedPages, root, site, xml } from './seo-
 // 直接检查生成后的 HTML 和资源。构建及本地预览均不访问搜索引擎。
 const pages = publishedPages()
 const indexed = pages.filter(page => page.indexable)
+const articleUrls = new Map(pages.filter(page => page.article).map(page => [page.url, page.canonical]))
 const sitemap = readFileSync(join(output, 'sitemap.xml'), 'utf8')
 const robots = readFileSync(join(output, 'robots.txt'), 'utf8')
 const manifest = JSON.parse(readFileSync(join(output, 'seo-manifest.json'), 'utf8'))
-const expected = indexed.map(page => page.url)
+const expected = indexed.filter(page => page.code === 'zh-CN' || page.article).map(page => page.url)
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]), expected.map(xml), '站点地图网址不一致')
 assert.equal(new Set(expected).size, expected.length, '规范地址重复')
 assert.equal(manifest.site, root.href)
 assert.deepEqual(manifest.pages.map(page => page.url), expected, '推送清单与站点地图不符')
+assert.deepEqual(manifest.alternateUrls, pages.filter(page =>
+  !page.article?.meta.seo?.noindex && !expected.includes(page.url)
+).map(page => page.url), '其他语言版本不应作为删除网址推送')
 assert.ok(manifest.pages.every(page => /^[a-f0-9]{64}$/.test(page.hash)), '页面摘要无效')
-assert.ok(robots.includes('Sitemap: ' + new URL('sitemap.xml', root).href) && !/^Disallow:\s*\/\s*$/im.test(robots), 'robots.txt 阻止抓取或未指向站点地图')
+assert.ok(robots.includes('Sitemap: ' + new URL('sitemap.xml', root).href) && !/^Disallow:\s*\/(?:en-US\/?)?\s*$/im.test(robots), 'robots.txt 阻止抓取或未指向站点地图')
 if (publicKey) assert.equal(readFileSync(join(output, publicKey + '.txt'), 'utf8').trim(), publicKey)
 
 function checkAsset(src, check) {
@@ -54,10 +58,16 @@ for (const { article, code, head, body, images, path, url, canonical, indexable,
   }
   check((body.match(/<h1[\s>]/g) || []).length === 1, '应有一个主标题')
   check(/name="robots"[^>]*noindex/i.test(head) === !!article?.meta.seo?.noindex, '索引策略不符')
-  if (article) check(!tags.some(tag => tag.includes('hreflang=')), '无译文的文章不应声明多语版本')
-  else for (const lang of ['x-default', ...configLocales.map(item => item.code)]) {
-    const target = canonicalUrl(site.siteUrl, base, path, lang === 'x-default' ? 'zh-CN' : lang)
-    check(attr('hreflang="' + lang + '"', 'href') === target, '语言链接错误 ' + lang)
+  if (article || path === '/notes') {
+    check(!tags.some(tag => tag.includes('hreflang=')), '共用正文不应声明多语版本')
+    if (!article) check(canonical === canonicalUrl(site.siteUrl, base, path, 'zh-CN'), '碎碎念应指向中文原文')
+  }
+  else {
+    check(canonical === url, '有独立译文的栏目应保留自己的规范地址')
+    for (const lang of ['x-default', ...configLocales.map(item => item.code)]) {
+      const target = canonicalUrl(site.siteUrl, base, path, lang === 'x-default' ? 'zh-CN' : lang)
+      check(attr('hreflang="' + lang + '"', 'href') === target, '语言链接错误 ' + lang)
+    }
   }
 
   const image = attr('property="og:image"')
@@ -67,7 +77,7 @@ for (const { article, code, head, body, images, path, url, canonical, indexable,
   check(scripts.length === 1, 'JSON-LD 缺失或重复')
   const graph = JSON.parse(scripts[0][1])['@graph']
   const page = graph.find(item => item['@id'] === canonical)
-  check(page?.inLanguage === (article?.meta.lang ?? code), '页面语言错误')
+  check(page?.inLanguage === (article?.meta.lang ?? (path === '/notes' ? 'zh-CN' : code)), '页面语言错误')
   if (path !== '/') check(page.breadcrumb?.itemListElement.at(-1)?.item === canonical, '面包屑地址错误')
 
   // 文库滚动加载只显示首批卡片，归档必须在无 JavaScript 的 HTML 里列出每篇文章。
@@ -76,8 +86,14 @@ for (const { article, code, head, body, images, path, url, canonical, indexable,
   if (path === '/library') check(links.has(canonicalUrl(site.siteUrl, base, '/archive', code)), '文库缺少归档入口')
   if (path === '/archive') {
     for (const post of pages.filter(post => post.code === code && post.article)) {
-      check(links.has(post.url), '归档缺少文章链接 ' + post.url)
+      check(links.has(post.canonical), '归档缺少原文链接 ' + post.canonical)
     }
+  }
+  // 只校验站点生成的导航，允许作者在正文中手动引用特定语言版本。
+  for (const [tag] of body.matchAll(/<a\s[^>]*>/g)) {
+    if (!/\b(?:article-card-hover|archive-row|article-end-pill)\b/.test(tag)) continue
+    const target = URL.parse(tag.match(/\shref="([^"]+)"/)?.[1], url)?.href
+    check(target && articleUrls.get(target) === target, '文章导航未指向原文 ' + target)
   }
 
   if (article) {
@@ -104,4 +120,4 @@ for (const { article, code, head, body, images, path, url, canonical, indexable,
     }
   }
 }
-console.log('已检查 ' + pages.length + ' 个静态页面、' + indexed.length + ' 个规范网址、文章图片及无脚本访问路径。')
+console.log('已检查 ' + pages.length + ' 个静态页面、' + indexed.length + ' 个可收录规范网址、' + expected.length + ' 个推荐网址、文章图片及无脚本访问路径。')

@@ -199,7 +199,7 @@ const props = defineProps<{
   editing?: boolean
   resolveHeading?: (id: string) => Element | null
 }>()
-const { t, n } = useI18n()
+const { t, n, localeCodes } = useI18n()
 const canEdit = useLocalArticleAccess()
 const route = useRoute()
 const localePath = useLocalePath()
@@ -211,7 +211,9 @@ function syncBackPath() {
   const previous = window.history.state?.back
   const path = typeof previous === 'string' ? previous.split(/[?#]/, 1)[0] : undefined
   if (path === localePath({ name: 'library-edit-slug', params: { slug: props.article.slug } })) return
-  backPath.value = path === localePath('/library') || path === localePath('/archive') ? previous : localePath('/library')
+  // 文章按原文语言打开，返回时仍沿用来源列表的语言和筛选参数。
+  const fromList = localeCodes.value.some(code => path === localePath('/library', code) || path === localePath('/archive', code))
+  backPath.value = fromList ? previous : localePath('/library')
 }
 
 const { siteConfig } = useBlogContent()

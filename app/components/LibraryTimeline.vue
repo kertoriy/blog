@@ -12,7 +12,11 @@
 
     <ul class="archive-list m-0 flex list-none flex-col gap-1.5 p-0">
       <li v-for="article in group.items" :key="article.id" v-bind="menuBindings(article)">
-        <NuxtLinkLocale :to="`/library/${article.slug}`" class="archive-row flex w-full items-stretch gap-1.5 no-underline">
+        <NuxtLinkLocale
+          :to="`/library/${article.slug}`"
+          :locale="articleLocale(article.lang)"
+          class="archive-row flex w-full items-stretch gap-1.5 no-underline"
+        >
           <!-- 左侧独立日期 div -->
           <div class="archive-date-box flex h-8 shrink-0 items-center justify-center px-2 font-mono text-[12px] rounded-lg border font-medium tabular-nums transition-[border-color,background-color,color] duration-150">
             <time :datetime="article.date">{{ article.date }}</time>
@@ -43,6 +47,7 @@
 import type { Component } from 'vue'
 import { BookOpen, Code2, Compass, FileText } from 'lucide-vue-next'
 import type { BlogArticle } from '~/utils/articles'
+import { articleLocale } from '~/utils/seo/canonical'
 
 const props = defineProps<{
   items: BlogArticle[]
